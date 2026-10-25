@@ -2302,6 +2302,10 @@ body.parsing-split-resizing, body.parsing-split-resizing * { cursor: row-resize 
     opacity: 1;
     filter: none;
 }
+/* 下方可選譯本已能直接釘住 (釘住的排各分組最前面)，「常用」列先隱藏；資料與釘住邏輯照舊。要恢復就刪掉這條 */
+#bible-version-dialog .offens {
+    display: none;
+}
 #parsingTable{
     margin-top: 0em;
 

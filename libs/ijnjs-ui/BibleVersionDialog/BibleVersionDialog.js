@@ -215,6 +215,26 @@
           box$.prepend(spans.filter('.pinned'))
         }
       })
+      refreshPinsOfList()
+    }
+    /** 下方可選的譯本：每個晶片補 📌，釘住的排到各分組最前面 (其餘維持原順序 data-ord) */
+    function refreshPinsOfList() {
+      vers$.children('.group').each(function () {
+        var group$ = $(this)
+        var items = group$.children('.book-item')
+        items.each(function (i) {
+          var s$ = $(this)
+          if (s$.attr('data-ord') == undefined) { s$.attr('data-ord', i) }
+          var on = pins.vers.includes(s$.data('data').na)
+          var p$ = s$.children('.vpin')
+          if (p$.length == 0) { p$ = $('<i>', { class: 'vpin', text: '📌', title: '釘住 / 拔掉' }).appendTo(s$) }
+          p$.toggleClass('active', on)
+          s$.toggleClass('pinned', on)
+        })
+        var sorted = items.toArray().sort((a, b) =>
+          ($(b).hasClass('pinned') - $(a).hasClass('pinned')) || (a.getAttribute('data-ord') - b.getAttribute('data-ord')))
+        group$.append(sorted)
+      })
     }
 
 
@@ -260,6 +280,7 @@
                   .appendTo(others$);
               }
             }
+            refreshPins() // .text() 會洗掉 📌，並讓 API 新增的譯本也有 📌
           }
         })
     }
@@ -469,6 +490,16 @@
           savePins()
           refreshPins()
         })
+      })
+
+      // 下方可選譯本的 📌 (早於 .book-item 的 click 並擋冒泡，不會連帶選取)；與選取 / 常用列共用 pins.vers
+      vers$.on('click', '.vpin', function (e) {
+        e.stopPropagation()
+        var key = $(this).parent().data('data').na
+        var i = pins.vers.indexOf(key)
+        if (i < 0) { pins.vers.push(key) } else { pins.vers.splice(i, 1) }
+        savePins()
+        refreshPins()
       })
 
       // selecteds$ 中的 span
