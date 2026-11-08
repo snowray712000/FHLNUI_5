@@ -92,6 +92,7 @@ function groupEl(g, how) {
     e.className = `ubs-g ${g.vers.includes('w') ? 'ubs-g-w' : 'ubs-g-u'}${how == 'click' ? ' ubs-fold' : ''}`
     e.dataset.vers = g.vers.join(',')
     e.title = g.vers.map(v => /** @type {any} */ (UBS_VER_TITLE)[v]).join('、') + (how == 'click' ? '：點一下展開 / 收合' : '')
-    e.append(mk('ubs-g-name', `[${g.vers.join(',')}`), mk('ubs-g-text', `:${g.text}`), mk('ubs-g-end', ']'))
+    // 版本名、冒號、括號用介面字型 (希臘文字型會把 u / w 畫成 υ / ω)，只有 ubs-g-text 是原文字
+    e.append(mk('ubs-g-name', `[${g.vers.join(',')}`), mk('ubs-g-colon', ':'), mk('ubs-g-text', g.text), mk('ubs-g-end', ']'))
     return e
 }

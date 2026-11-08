@@ -2905,13 +2905,15 @@ body.lec-col-resizing, body.lec-col-resizing * {
 /* 原文分頁：UBS / 韋式差異標籤 (docs/261031a)；兩個下拉在上列工具列。標籤在 u6 的字前後，含 u6 的那一組就是原文的字本身 */
 .toolbar.tsk .parsing-ubs-ctl { display: inline-flex; align-items: center; gap: 4px; flex: none; margin: 0 4px; }
 .toolbar.tsk .parsingUbsMode, .toolbar.tsk .parsingUbsHow { width: auto; max-width: 9em; font-size: inherit; }
-#parsingTop .ubs-bk { font-family: initial; font-size: 0.8em; color: var(--fg-subtle); }
-#parsingTop .ubs-g { margin: 0 0.1em; padding: 0 0.15em; border-radius: 3px; }
-#parsingTop .ubs-g-w { background-color: var(--wh-bg); }
-#parsingTop .ubs-g-u { background-color: var(--ubs-bg); }
-#parsingTop .ubs-g .ubs-g-name, #parsingTop .ubs-g .ubs-g-end { font-family: initial; font-size: 0.8em; color: var(--fg-subtle); }
+/* 標籤只用半形 [ ] 與灰字，不上底色 (像注腳【註2：…】，但半形)。版本名 u4 / w 與括號要用一般介面字型：
+   #parsingTop 裡的字繼承 COBSGreekWeb，它把拉丁字母 u / w 畫成 υ / ω 加重音，看起來怪怪的；其他版本的原文字 (.ubs-g-text) 仍用希臘文字型 */
+#parsingTop .ubs-bk, #parsingTop .ubs-g-name, #parsingTop .ubs-g-colon, #parsingTop .ubs-g-end {
+    font-family: LatinQuotes, 'Zen Maru Gothic', 'GenSenRounded', "Hiragino Maru Gothic ProN", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "WenQuanYi Micro Hei", "Microsoft JhengHei", sans-serif;
+    font-size: 0.75em; font-weight: normal; color: var(--fg-subtle);
+}
+#parsingTop .ubs-g { margin: 0 0.1em; }
 #parsingTop .ubs-fold { cursor: pointer; }
-#parsingTop .ubs-fold:not(.ubs-open) .ubs-g-text { display: none; }
+#parsingTop .ubs-fold:not(.ubs-open) .ubs-g-text, #parsingTop .ubs-fold:not(.ubs-open) .ubs-g-colon { display: none; }
 
 /* UBS 版本差異「列出」對話框 (docs/z261026a)：字跟內容大小 (--fontsize / 希臘文 --fontsize-greek)，表頭黏在上面，內容捲動 */
 .ubs-dlg { display: flex; flex-direction: column; height: 100%; min-height: 0; }
