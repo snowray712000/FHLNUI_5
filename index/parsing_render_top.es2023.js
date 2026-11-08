@@ -3,6 +3,9 @@
 import { BibleConstantHelper } from "./BibleConstantHelper.es2023.js"
 import { infoBarHtml } from "./InfoBar.es2023.js"
 import { splitStringByRegex } from "./splitStringByRegex.es2023.js"
+import { getUbsView, UBS_SCOPES, UBS_SCOPE_LABEL, UBS_HOWS, UBS_HOW_LABEL } from "./UbsVersion.es2023.js"
+import { applyUbsView } from "./ubsUnitsView.es2023.js"
+import { helpButtonHtml } from "./IntroHelp.es2023.js"
 /**
  * 於 fhlInfoContent.js 重構出來
  * @param {IDParsingResult} jsonObj 
@@ -97,9 +100,6 @@ function generate_parsing_top_div(jsonObj,ps){
 
         // 找出成對的 + 符號處理
         let childrenArray = $(word2).toArray();
-        if ( tp == 'G' ){
-            do_about_plus_symbolic(childrenArray)
-        }
 
         // 每個 tag 是 span 的，加入 class sn-btn
         for (let i = 0; i < childrenArray.length; i++) {
@@ -108,6 +108,11 @@ function generate_parsing_top_div(jsonObj,ps){
             if (tmp.tagName == 'SPAN'){
                 $(tmp).addClass('sn-btn')
             }
+        }
+
+        // 新約：只畫最新版 (u6) 的字，韋式那一段與 `+` 拿掉，有差異的地方在字的前後加標籤 (docs/261031a)。標籤不是原文字，要在 sn-btn 之後才加
+        if ( tp == 'G' ){
+            childrenArray = applyUbsView(childrenArray, { word, ubs: jsonObj.ubs, ubs4Word: jsonObj.ubs4Word }, getUbsView())
         }
         
         // 將 childrenArray 變為多個 array，每個 array 是以 br 為分隔                                
@@ -160,54 +165,6 @@ function generate_parsing_top_div(jsonObj,ps){
 
             return word2
         }
-        function do_about_plus_symbolic(childrenArray){
-            // 找出成對的 + 符號處理
-            // 例  <span wid="11">Ἀχάς</span> <span wid="12">+</span> <span wid="13">Ἀχάζ</span> <span wid="14">+</span>, \n<span wid="15">+</span> <span wid="16">Ἀχὰς</span> <span wid="17">+</span> <span wid="18">Ἀχὰζ</span> <span wid="19">+</span> <span wid="20">δὲ</span> 
-            
-            // 找出 + 符號的位置
-            let plus_index = childrenArray.map((a1, i) => a1.innerText == '+' ? i : -1).filter(a1 => a1 != -1)
-            // console.log(plus_index);
-            
-            // 例 [ 18, 22, 26, 28, 32, 36 ]
-            // 這個例子， 18 22 26 是一組 28 32 36 是一組
-            // 第一組 19-21 中的 span ， 要變為 韋：；23-25 中的 span，要變為 聯： 
-            // 第二組 29-31 中的 span ， 要變為 韋：；33-35 中的 span，要變為 聯：
-            
-            // step1 使 3 個一組
-            let plus_index_3 = []
-            for (let i = 0; i < plus_index.length; i+=3) {
-                plus_index_3.push(plus_index.slice(i, i+3))
-            }
-            // console.log(plus_index_3);
-
-            // step2 處理每一組
-            // 整段一個標籤 (韋：τὰ παραπτώματα αὐτῶν)，標籤加在第一個、最後一個字的 span 上 (同經文區 cvt_others_wu_plus.js)
-            // 每個字仍是自己的 span (可點)，各自上色
-            for (let i = 0; i < plus_index_3.length; i++) {
-                let plus_index = plus_index_3[i]
-                label_range(plus_index[0], plus_index[1], '韋', 'var(--wh-bg)')
-                label_range(plus_index[1], plus_index[2], '聯', 'var(--ubs-bg)')
-            }
-
-            /**
-             * @param {number} i1 + 的位置 (不含)
-             * @param {number} i2 + 的位置 (不含)
-             * @param {string} label 
-             * @param {string} color // 韋: var(--wh-bg) 黃 聯: var(--ubs-bg) 紅：最古老系統的顏色 (原 #ffff99 #ffcccc)，主題見 theme-vars.css
-             */
-            function label_range(i1, i2, label, color){
-                let spans = childrenArray.filter((a1, i) => i > i1 && i < i2 && a1.tagName == 'SPAN')
-                if (spans.length == 0) return
-                spans.forEach(span => span.style.backgroundColor = color)
-                spans[0].innerText = `(${label}：` + spans[0].innerText
-                spans[spans.length - 1].innerText += ')'
-            }
-
-            // 移除 childrenArray 中，plus_index array 的
-            for (let i = plus_index.length - 1; i >= 0; i--) {
-                childrenArray.splice(plus_index[i], 1)
-            }
-        }   
         /**
          * @param {JQuery<HTMLElement>[]} childrenArray 
          * @returns {JQuery<HTMLElement>[]}
@@ -322,6 +279,26 @@ export function generate_parsing_bars(ps, jsonObj){
     const title = `${BibleConstantHelper.getBookNameArrayChineseFull(ps.gb)[bookId - 1]} ${ps.chap}:${ps.sec}`
     const mk = (/** @type {'top'|'bottom'} */ pos) => infoBarHtml({
         prev: { cls: 'parsingSecBack', addr: prev }, next: { cls: 'parsingSecNext', addr: next }, title, pos,
+        extrasHtml: pos == 'top' ? ubsModeHtml(jsonObj) : '',
     })
     return { top: mk('top'), bottom: mk('bottom') }
+}
+
+/** @param {string} t */
+const escHtml = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+
+/**
+ * 新約才有的「差異：不顯示｜全部｜只韋式｜只 UBS」與「直接載入｜點擊展開」兩個下拉 (docs/261031a)；舊約沒有
+ * @param {{N?: number}} jsonObj
+ * @returns {string} html
+ */
+function ubsModeHtml(jsonObj){
+    if (jsonObj.N == 1) return ''
+    const cur = getUbsView()
+    const opts = (/** @type {readonly string[]} */ vs, /** @type {Record<string,string>} */ label, /** @type {string} */ now) =>
+        vs.map(m => `<option value="${m}"${m == now ? ' selected' : ''}>${label[m]}</option>`).join('')
+    return `<span class="parsing-ubs-ctl">` +
+        `<select class="parsingUbsMode form-select form-select-sm" title="原文固定顯示最新版 (UBS6)；有差異的地方在字旁標出 UBS4、UBS5、韋式怎麼寫。u6＝UBS6，u4＝UBS4，u5＝UBS5，w＝韋式">${opts(UBS_SCOPES, UBS_SCOPE_LABEL, cur.scope)}</select>` +
+        `<select class="parsingUbsHow form-select form-select-sm" title="直接載入＝差異的字一開始就看到；點擊展開＝只先看到版本名，點一下才展開"${cur.scope == 'off' ? ' disabled' : ''}>${opts(UBS_HOWS, UBS_HOW_LABEL, cur.how)}</select>` +
+        `${helpButtonHtml('UBS 版本差異', 'ubs')}</span>`
 }

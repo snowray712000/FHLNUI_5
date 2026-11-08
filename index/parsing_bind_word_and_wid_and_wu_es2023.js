@@ -12,7 +12,9 @@ export function parsing_bind_word_and_wid_and_wu_es2023(word){
     // - 前提，word 還包含換行符號。
     // - 產生，{wid: 1, w: '原文1'}, {w:' '}, {wid: 2, w: '原文2'}, ... 的格式
     // - 將原文，與符號分開。使用 splitStringByRegex 中 { .exec } 不是 null 表示是原文
-    const wordArray = splitStringByRegex(word, /[^ \n\r־,.]+/g)
+    // - 標記 + 一定自己成一個字：`+;` `+·` (標記後面黏標點；資料庫用的是希臘文問號 U+037E 與 ano teleia U+0387，不是 ASCII `;` `·`)、`(αὐτῶν)+` `προφήτην;+` (標記黏在字上，資料庫是兩個 wid) 都要拆開，
+    //   不然標記認不出來 (wu 錯位)，黏在字上的還少算一個 wid (後面的字全錯位)。
+    const wordArray = splitPlusFromPunctuation(splitStringByRegex(word, /\+[;·\u037E\u0387]*|[^ \n\r־,.+]+/g))
     let wid = 1
     for (let i = 0; i < wordArray.length; i++) {
         let w = wordArray[i]
@@ -46,4 +48,22 @@ export function parsing_bind_word_and_wid_and_wu_es2023(word){
     }
     // console.log(wordArray);
     return wordArray
+}
+
+/**
+ * 把「不是字」的東西從字裡拿掉，wid 才會和資料庫的字列一一對上：
+ * - `+;` `+·` 拆成 `+` 與一般文字
+ * - 沒有任何字母 / 附加符號 (希伯來文有只剩母音符號的字，資料庫算一個字)、又不是 `+` 的 (單獨的 `)` `))` `-` `(`，例如 `δώδεκα,)` 逗號把 `)` 切出來、` - ` 破折號) 不算字，沒有 wid
+ * @param {{w:string, exec?: RegExpExecArray}[] | null} arr 沒有任何字 (空字串) 時 splitStringByRegex 回 null
+ */
+function splitPlusFromPunctuation(arr) {
+    const r = []
+    for (const a of arr ?? []) {
+        if (!Object.hasOwn(a, 'exec') || a.w == '+') { r.push(a); continue }
+        const m = /^\+([;·\u037E\u0387]+)$/.exec(a.w)
+        if (m) r.push({ w: '+', exec: a.exec }, { w: m[1] })
+        else if (!/[\p{L}\p{M}]/u.test(a.w)) r.push({ w: a.w })
+        else r.push(a)
+    }
+    return r
 }

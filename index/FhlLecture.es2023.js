@@ -41,6 +41,7 @@ import { fetchJsonAsync } from './fetchAsync.es2023.js'
 import { SearchTool } from './SearchTool.es2023.js'
 import { normalizeActiveAddr, highlightActiveRefs } from './highlightActiveRefs.es2023.js'
 import { SAME_TITLE_HTML, bindSameHelp } from './IntroHelp.es2023.js'
+import { qpUbsQuery } from './UbsVersion.es2023.js'
 
 /*
 並排 (mode 1/3)：CSS Grid，列高由 grid 對齊 (docs/z260930d)
@@ -992,7 +993,8 @@ function mouseenter_sn_dialog(e) {
             let chap = one.chap
             let sec = one.sec
 
-            let endpoint = `/json/qp.php?engs=${engs}&chap=${chap}&sec=${sec}&gb=0`
+            // 即時 SN 的 SN 來自 UBS4 (離線新約原文)，所以固定 UBS4，不然後端預設的 UBS6 字序 / 字形可能對不上 (docs/z261026a)
+            let endpoint = `/json/qp.php?engs=${engs}&chap=${chap}&sec=${sec}&gb=0${qpUbsQuery('ubs4')}`
             let host = isRDLocation() ? 'https://bible.fhl.net' : ''
             let url = host + endpoint
 

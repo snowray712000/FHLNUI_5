@@ -24,6 +24,7 @@
     "gen:af": "node tools/gen_af_books.mjs",
     "gen:apo": "node tools/gen_apo_books.mjs",
     "gen:s2t": "node tools/gen_s2t.mjs",
+    "gen:ubsdiff": "node tools/gen_ubs_diff.mjs",
     "gen:theme": "node tools/gen_apple_color.mjs"
   }
 }

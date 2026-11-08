@@ -11,6 +11,7 @@ const SEARCH_HELP_URL = 'docs/搜尋說明.md'
 const LEIT_HELP_URL = 'docs/本章特色說明.md'
 const AF_HELP_URL = 'docs/使徒教父說明.md'
 const APO_HELP_URL = 'docs/次經說明.md'
+const UBS_HELP_URL = 'docs/UBS版本差異說明.md'
 
 /** @type {DialogHtml | null} */
 let helpDlg = null
@@ -30,7 +31,7 @@ export const SAME_TITLE_HTML = `<span class="item-title">同源字${helpButtonHt
 /**
  * 在 root 內按 .intro-help 開說明 (同時只開一個)
  * @param {JQuery<HTMLElement>} root
- * @param {'same'|'sn'|'search'|'leit'|'af'|'apo'} [kind] 按鈕上有 data-help 的以按鈕為準 (一個容器裡有好幾種說明時)
+ * @param {'same'|'sn'|'search'|'leit'|'af'|'apo'|'ubs'} [kind] 按鈕上有 data-help 的以按鈕為準 (一個容器裡有好幾種說明時)
  */
 export function bindIntroHelp(root, kind = 'same') {
     root.off('click.introHelp').on('click.introHelp', '.intro-help', e => {
@@ -42,7 +43,7 @@ export function bindIntroHelp(root, kind = 'same') {
 /** @type {Record<string, [string, string, boolean?]>} 種類 → [說明檔, 視窗標題, 近滿版] */
 const HELPS = {
     same: [SAME_HELP_URL, '同源字'], sn: [SN_HELP_URL, '原文SN'], search: [SEARCH_HELP_URL, '搜尋'],
-    leit: [LEIT_HELP_URL, '本章特色', true], af: [AF_HELP_URL, '使徒教父', true], apo: [APO_HELP_URL, '次經', true],
+    leit: [LEIT_HELP_URL, '本章特色', true], af: [AF_HELP_URL, '使徒教父', true], apo: [APO_HELP_URL, '次經', true], ubs: [UBS_HELP_URL, 'UBS 版本差異', true],
 }
 export const bindSameHelp = dlg => bindIntroHelp(dlg, 'same')
 
@@ -71,10 +72,24 @@ async function showIntroHelpAsync(btn, url, title, isWide = false) {
         position: isWide ? { my: 'center', at: 'center', of: window, collision: 'fit' } : { my: 'left top', at: 'left bottom+8', of: btn, collision: 'fit' },
         getTitle: () => t(title),
         registerEventWhenShowed: dlg => {
-            dlg.find('.intro-help-body')[0].innerHTML = body
+            const box = dlg.find('.intro-help-body')[0]
+            box.innerHTML = body
+            if (url == UBS_HELP_URL) addUbsListButton(box, t)
             dlg.on('dialogclose', () => { if (helpDlg == dlgHtml) helpDlg = null })
         },
     })
+}
+
+/** UBS 版本差異說明的最上面：「列出所有差異」開另一個對話框 (表格，UbsDiffDialog) @param {HTMLElement} box @param {(s: string) => string} t */
+function addUbsListButton(box, t) {
+    const p = document.createElement('p')
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = 'btn btn-sm btn-primary'
+    btn.textContent = t('列出所有差異')
+    btn.onclick = () => import('./UbsDiffDialog.es2023.js').then(m => m.showUbsDiffDialogAsync())
+    p.append(btn)
+    box.prepend(p)
 }
 
 /**

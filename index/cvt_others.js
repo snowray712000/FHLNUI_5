@@ -14,6 +14,7 @@ import { runAddFoot } from "./cvt_others_addFoot.js";
 import { attach_sn_text } from "./attach_sn_text.js";
 import { text_like_foot } from "./cvt_other_text_like_foot.js";
 import { split_wu_plus, add_wu_label } from "./cvt_others_wu_plus.js";
+import { cleanUbs6Html, splitUbsRefs } from "./ubs6Text.es2023.js";
 /**
  * @typedef {[number, number, number, string]} RecordWithAddr // [book, chap, sec, text]
  */
@@ -46,6 +47,9 @@ function cvt_one(record_with_addr, version) {
     // - 次經 1933年次經全書 (chdc)：HTML 裡有縮排換行與多餘的 <p>，要在換行處理 (replaceNewLineToBr) 之前清掉
     if (version === 'chdc') cleanChdc(dtexts_with_addr);
 
+    // - UBS6 (gnt6)：<css style=…> 換成 span.usfm-em、<br/> 後面的換行拿掉 (不然一個 br 變兩行)，要在換行處理前 (docs/z261026b)
+    if (version === 'gnt6') for (const dt of dtexts_with_addr[3]) if (typeof dt.w === 'string') dt.w = cleanUbs6Html(dt.w);
+
     // - 將換行符號替換成 <br/>。 這樣後面的操作才一致 
     // - 一定要在 title 前處理
     replaceNewLineToBr(dtexts_with_addr)
@@ -76,7 +80,13 @@ function cvt_one(record_with_addr, version) {
     if (version === 'lxx') add_tp_to_sn_label(dtexts_with_addr[3]);
 
     addParentheses(dtexts_with_addr);
-    addReference(dtexts_with_addr, version);
+    // - UBS6 小標的 (#Mt 3:1-12; Luke 3:1-9|) 是英文書名：顯示跟串珠一樣 (ps.tsk_show_mode)，所以先自己切成 ref，不走 addReference
+    if (version === 'gnt6') {
+        const ps = TPPageState.s;
+        dtexts_with_addr[3] = splitUbsRefs(dtexts_with_addr[3], { isgb: ps.gb == 1, showMode: ps.tsk_show_mode ?? 1 });
+    } else {
+        addReference(dtexts_with_addr, version); // gnt6 不走：setRefScriptation 的 VerseRange 解析不了「3:1-9, 15-17」會把 isRef 拿掉
+    }
     if (!['rcuv','unv'].includes(version)){
         runAddFoot(dtexts_with_addr, version);
     }
@@ -420,6 +430,11 @@ function getAllDTextsFromAllChildrenNode(
                 re.push(it4);
         } else if (it3.nodeType === 1 && /^I$/.test(it3.tagName)) {
             rrr1.isItalic = 1; // i 使徒教父 (afhuang) 的小標、比喻名稱
+            let rrr2 = getAllDTextsFromAllChildrenNode(it3.innerHTML, rrr1);
+            for (const it4 of rrr2)
+                re.push(it4);
+        } else if (it3.nodeType === 1 && it3.tagName === 'SPAN' && /^usfm-/.test(it3.className)) {
+            rrr1.class = [rrr1.class, it3.className].filter(Boolean).join(' '); // UBS6 的 <css style="…-bmc-usfm-tag: em">，樣式在 fhl.css 的 css 變數
             let rrr2 = getAllDTextsFromAllChildrenNode(it3.innerHTML, rrr1);
             for (const it4 of rrr2)
                 re.push(it4);

@@ -21,6 +21,8 @@ import { Parsing_normalize_address } from './Parsing_normalize_Address_es2023.js
 import { BookSelect } from './BookSelect.es2023.js'
 import { ParsingCache } from './ParsingCache_es2023.js'
 import { parsing_render_async } from './parsing_render_async_es2023.js'
+import { setUbsView } from './UbsVersion.es2023.js'
+import { bindIntroHelp } from './IntroHelp.es2023.js'
 import { assert } from './assert_es2023.js'
 import { SnFilterDialog } from './SnFilterDialog.es2023.js'
 
@@ -227,6 +229,20 @@ export class FhlInfoContent {
                         SN_Act_Color.s.act_remove()
                     })
                 }
+                bindIntroHelp($('.parsing-ubs-ctl'), 'ubs') // 「UBS 差異」旁的 ?
+                $('.parsingUbsMode').off('change').on('change', function (event) {
+                    setUbsView({ scope: /** @type {any} */ (event.currentTarget.value) })
+                    parsing_render_async()
+                })
+                $('.parsingUbsHow').off('change').on('change', function (event) {
+                    setUbsView({ how: /** @type {any} */ (event.currentTarget.value) })
+                    parsing_render_async()
+                })
+                // 點擊展開的差異標籤 (docs/261031a)：點一下展開 / 收合那一組的字
+                $('#parsingTop').off('click.ubs').on('click.ubs', '.ubs-fold', function (event) {
+                    event.currentTarget.classList.toggle('ubs-open')
+                    event.stopPropagation()
+                })
                 $('.parsingSecBack, .parsingSecNext').off('click').on('click', function (event) {
                     let ps = TPPageState.s
                     const bookLast = ps.bookIndex

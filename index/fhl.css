@@ -1333,7 +1333,9 @@ body {
 /* 經文區的原文譯本欄：新約原文 fhlwh、七十士譯本 lxx 是希臘文，馬索拉原文 bhs 是希伯來文，字型大小跟設定的「希臘文、希伯來文大小」。
    經文區改成 grid 後，舊的 .lecContent.bhs.hebrew (18pt) 與 setFont 加的 .nwh / .greek 都對不到了，原文欄一直跟經文大小，
    所以調希臘文、希伯來文大小時，只有字典、解析、註釋看得到變化，經文區看不到。.lec 的 ver 屬性即譯本代碼 */
-#lecMain .lec[ver="fhlwh"], #lecMain .lec[ver="lxx"] { font-family: COBSGreekWeb; font-size: var(--fontsize-greek); } /* 字型同 .greek-char (解析、字典) */
+#lecMain .lec[ver="fhlwh"], #lecMain .lec[ver="lxx"], #lecMain .lec[ver="gnt6"] { font-family: COBSGreekWeb; font-size: var(--fontsize-greek); } /* 字型同 .greek-char (解析、字典) */
+/* UBS6 (gnt6) 的英文小標與交互參照 (出處、; : 數字) 不是希臘文：COBSGreekWeb 的 ; : 與數字是原文內碼的樣子，所以這些用一般字型與一般字大小 (docs/z261026b) */
+#lecMain .lec[ver="gnt6"] .isTitle1, #lecMain .lec[ver="gnt6"] .ref { font-family: LatinQuotes, "Zen Maru Gothic", GenSenRounded, "Hiragino Maru Gothic ProN", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "WenQuanYi Micro Hei", "Microsoft JhengHei", sans-serif; font-size: var(--fontsize); }
 #lecMain .lec[ver="bhs"] { font-family: COBSHebrew; font-size: var(--fontsize-hebrew); } /* 字型同 .hebrew-char */
 #fhlLecture .lecContent.bhs.hebrew div{
     /*white-space: nowrap;*/
@@ -2651,6 +2653,9 @@ body.lec-col-resizing, body.lec-col-resizing * {
 .isItalic {
     font-style: italic;
 }
+/* UBS6 (gnt6) 的 <css style="font-style: italic; -bmc-usfm-tag: em;">：USFM 的 em (強調；UBS 用來標舊約引文)。要改樣式改這些變數 (docs/z261026b) */
+:root { --usfm-em-style: italic; }
+.usfm-em { font-style: var(--usfm-em-style); }
 /* 右側分頁：這本書沒有這類資料 (使徒教父) */
 .info-nodata {
     padding: 2em 1em;
@@ -2896,3 +2901,33 @@ body.lec-col-resizing, body.lec-col-resizing * {
 .lct-opts-title { font-weight: bold; margin-bottom: 2px; }
 .lct-opts label { cursor: pointer; white-space: nowrap; }
 @media (pointer: coarse) { .lct-opts label { padding: 6px 0; } }
+
+/* 原文分頁：UBS / 韋式差異標籤 (docs/261031a)；兩個下拉在上列工具列。標籤在 u6 的字前後，含 u6 的那一組就是原文的字本身 */
+.toolbar.tsk .parsing-ubs-ctl { display: inline-flex; align-items: center; gap: 4px; flex: none; margin: 0 4px; }
+.toolbar.tsk .parsingUbsMode, .toolbar.tsk .parsingUbsHow { width: auto; max-width: 9em; font-size: inherit; }
+#parsingTop .ubs-bk { font-family: initial; font-size: 0.8em; color: var(--fg-subtle); }
+#parsingTop .ubs-g { margin: 0 0.1em; padding: 0 0.15em; border-radius: 3px; }
+#parsingTop .ubs-g-w { background-color: var(--wh-bg); }
+#parsingTop .ubs-g-u { background-color: var(--ubs-bg); }
+#parsingTop .ubs-g .ubs-g-name, #parsingTop .ubs-g .ubs-g-end { font-family: initial; font-size: 0.8em; color: var(--fg-subtle); }
+#parsingTop .ubs-fold { cursor: pointer; }
+#parsingTop .ubs-fold:not(.ubs-open) .ubs-g-text { display: none; }
+
+/* UBS 版本差異「列出」對話框 (docs/z261026a)：字跟內容大小 (--fontsize / 希臘文 --fontsize-greek)，表頭黏在上面，內容捲動 */
+.ubs-dlg { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.ubs-dlg .ubs-sum { flex: none; margin-bottom: 0.4em; line-height: 1.5; }
+.ubs-dlg .ubs-filters { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em; margin-bottom: 0.5em; }
+.ubs-dlg .ubs-chips { display: flex; flex-wrap: wrap; gap: 0.4em; }
+.ubs-dlg .ubs-book { width: auto; max-width: 14em; }
+.ubs-dlg .btn, .ubs-dlg .form-select { font-size: inherit; } /* Bootstrap 的 .btn-sm / .form-select-sm 是固定字大小，這裡跟內容 */
+.ubs-dlg .ubs-chip.active { color: var(--accent); background: var(--accent-bg); border-color: var(--accent); }
+.ubs-dlg .ubs-scroll { flex: 1 1 0; min-height: 0; overflow: auto; border: 1px solid var(--col-line); }
+.ubs-dlg .ubs-tbl { width: 100%; border-collapse: collapse; }
+.ubs-dlg .ubs-tbl th { position: sticky; top: 0; z-index: 1; padding: 0.3em 0.5em; text-align: left; font-weight: bold; background: var(--surface-bg); border-bottom: 1px solid var(--col-line); }
+.ubs-dlg .ubs-tbl td { padding: 0.25em 0.5em; vertical-align: top; border-bottom: 1px dashed var(--col-line); line-height: 1.4; }
+.ubs-dlg .ubs-tbl td.ubs-ref { font-family: inherit; font-size: inherit; white-space: nowrap; }
+.ubs-dlg .ubs-tbl td b { font-weight: normal; background: var(--wh-bg); padding: 0 0.15em; border-radius: 2px; }
+.ubs-dlg .ubs-tbl td:nth-child(n+3) b { background: var(--ubs-bg); } /* 韋式黃、UBS 紅 (同原文裡 (韋：)(聯：) 的底色) */
+.ubs-dlg .ubs-eq { color: var(--fg-subtle); cursor: help; }
+.ubs-dlg .ubs-tbl tbody tr[hidden] { display: none; }
+.ubs-dlg .ubs-note-foot { flex: none; margin-top: 0.4em; color: var(--fg-muted); font-size: 0.9em; }

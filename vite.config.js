@@ -106,6 +106,7 @@ const LEGACY_COPY = [
   'docs/使用說明.md', // 工具列「?」讀這份 (Help.es2023.js)；docs/ 其餘是開發文件，不上傳
   'docs/SN讀經組合說明.md', // SN 篩選「讀經組合」的「?」讀這份 (SnFilterDialog.es2023.js)
   'docs/同源字說明.md', // 即時 SN 視窗「同源字 ?」讀這份 (IntroHelp.es2023.js)
+  'docs/UBS版本差異說明.md', // 原文分頁「UBS 差異 ?」讀這份 (IntroHelp.es2023.js 的 'ubs')
   'docs/SN說明.md', // 設定「原文SN ?」讀這份 (IntroHelp.es2023.js)
   'docs/搜尋說明.md', // 搜尋框旁「?」讀這份 (IntroHelp.es2023.js)
   'docs/次經說明.md', // 讀次經時書名旁、選書面板「次經」欄旁的「?」讀這份 (IntroHelp.es2023.js)
