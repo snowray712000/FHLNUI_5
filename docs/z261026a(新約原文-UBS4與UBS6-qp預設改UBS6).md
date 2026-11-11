@@ -24,7 +24,7 @@ qp.php 預設改成 UBS6 後，原文分頁的字 / 字序 / 字形與旁邊的�
 - **設定**：上列工具列的下拉「UBS 差異：顯示｜收合｜隱藏」，存 localStorage `fhlUbsNote`：顯示 = 直接展開 (預設)、收合 = 點 summary 展開、隱藏 = 不顯示也不多抓 UBS4。`UbsVersion.es2023.js`。
 - **韋式 / 聯式**：本來就在原文裡 (`(韋：…)(聯：…)`、標記底色)，不在註記重複。
 - **說明與「列出所有差異」**：下拉旁有 `?` (`IntroHelp` 的 `'ubs'`，`docs/UBS版本差異說明.md`，近滿版)，說明最上面有「列出所有差異」按鈕 (`addUbsListButton`)，開 `UbsDiffDialog.es2023.js`：表格 `經文位置｜韋式｜UBS4｜UBS5｜UBS6`，上面一行摘要 (各佔新約幾節幾 %)；篩選：**書卷下拉** (只列有差異的書卷，括號是筆數；**預設是正在讀的那一卷**，那卷沒有差異或讀的是舊約就是「全部書卷」；原本做的「捲到目前書卷附近」被它取代，因為韋式差異多達 1404 節，全部列出來還是很長) × 種類 chip (全部 / 韋式 / UBS5 / UBS6，數字是這一卷的筆數，沒有的停用；換書卷時目前選的種類在新書卷是 0 就回到全部)，用 `row.hidden` 切換；表格字跟內容大小 (`--fontsize`)、希臘文跟 `--fontsize-greek` (`.greek-char`)，按鈕 / 下拉的字也跟內容 (Bootstrap `.btn-sm` 是固定字大小，用 `font-size: inherit` 蓋掉)；純函式 `countKinds` / `defaultBook` 在 `ubsDiff.es2023.js`；點經文位置走交互參照 (`queryReferenceAndShowAtDialogAsync`，預覽 / 前往)。差異字粗體加底色 (韋式黃、UBS 紅)，沒改的格寫 `＝`。
-- **資料** `index/ubs_diff.json.gz` (約 34KB)：`npm run gen:ubsdiff`，`tools/gen_ubs_diff.mjs`。韋式從 `tools/.cache/bible_parsing.db` (先 `gen:orig`) 的 `+ 韋 + 聯 +` 標記算 (離線)，UBS5 / UBS6 從後端 `qp.php` 掃雅～猶、可、徒、啟 2520 節 (快取 `tools/.cache/ubs_scan.json`，後端更新後 `-- --rescan`；`-- --all` 掃全新約)。row = `[book, chap, sec, kind, before, after, x, y]`，kind `w` (x 韋式 / y UBS4)、`5` / `6` (x UBS4 / y UBS5 或 UBS6)。目前 1873 筆：韋式 1404 節 1694 處、UBS5 29 節 37 處、UBS6 124 節 142 處 (只差標點的 26 節不列，所以比上面掃描的 150 節少)。
+- **資料** `index/ubs_diff.json.gz` (約 34KB)：`npm run gen:ubsdiff`，`tools/gen_ubs_diff.mjs`。韋式從 `tools/.cache/bible_parsing.db` (先 `gen:orig`) 的 `+ 韋 + 聯 +` 標記算 (離線)，UBS5 / UBS6 從後端 `qp.php` 掃雅～猶、可、徒、啟 2520 節 (快取 `tools/.cache/ubs_scan.json`，後端更新後 `-- --rescan`；`-- --all` 掃全新約)。row = `[book, chap, sec, kind, before, after, x, y]`，kind `w` (x 韋式 / y UBS4)、`5` / `6` (x UBS4 / y UBS5 或 UBS6)。目前 1873 筆：韋式 1404 節 1694 處、UBS5 29 節 37 處、UBS6 124 節 142 處 (只差標點的 26 節不列，所以比上面掃描的 151 節少)。
 - 舊約沒有這個差別，不顯示下拉與註記。
 - 沒有「UBS5 單獨顯示」：UBS5 改的節 (天主教書信) 最新版就是 UBS5，註記標「UBS5 修訂」；UBS6 改的節標「UBS6 修訂」，這些節的 UBS5 與 UBS4 相同 (兩批書卷不重疊)。
 - 注意：沒有 `sec` (整章) 時 qp.php 回 0 筆且 `ubs` 固定是 `ubs4`，這時的 `ubs` 不可信。
@@ -45,7 +45,7 @@ qp.php 預設改成 UBS6 後，原文分頁的字 / 字序 / 字形與旁邊的�
 
 ### 完整清單（2026-10-26，後端資料全掃）
 
-掃描雅～猶、可、徒、啟共 2520 節（`qp.php` 預設版，`ubs` 不是 `ubs4` 的再抓 `disubs5=1`；其餘書卷依文獻沒有改）。共 **179 節**：UBS5 改 29 節、UBS6 改 150 節（可 33、徒 49、啟 69）。與文獻吻合：UBS5 對 UBS4 在天主教書信有 33 處 (Voss 2014)；UBS6 對 UBS5 有 165 處，可 33 / 徒 52 / 啟 80 (Themelios 書評，完整清單在 UBS6 紙本附錄 pp. 621–26)，一節可能有多處所以節數較少，可福音的 33 節剛好相同。
+掃描雅～猶、可、徒、啟共 2520 節（`qp.php` 預設版，`ubs` 不是 `ubs4` 的再抓 `disubs5=1`；其餘書卷依文獻沒有改）。共 **180 節**：UBS5 改 29 節、UBS6 改 151 節（可 33、徒 49、啟 69；後端的 `ubs5.csv` / `ubs6.csv` 與這份掃描逐節相同）。與文獻吻合：UBS5 對 UBS4 在天主教書信有 33 處 (Voss 2014)；UBS6 對 UBS5 有 165 處，可 33 / 徒 52 / 啟 80 (Themelios 書評，完整清單在 UBS6 紙本附錄 pp. 621–26)，一節可能有多處所以節數較少，可福音的 33 節剛好相同。
 
 - 雅 (UBS5, 5 節)：1:20、2:3、2:4、2:15、4:10
 - 彼前 (UBS5, 7 節)：1:6、1:16、2:5、4:16、5:1、5:9、5:10
@@ -78,7 +78,10 @@ qp.php 預設改成 UBS6 後，原文分頁的字 / 字序 / 字形與旁邊的�
 
 - [ ] **問後端**：`bible_parsing.zip`（ftp.fhl.net/FHL/COBS/data，10/22 更新後仍是 UBS4）會不會出 UBS5 / UBS6 版？UBS6 是否授權離線？決定後再看 `gen:orig` 要不要改、`npm run check:data` 目前顯示 fhlwh / bhs 已過期（遠端 10/21，本機 9/23），重跑 `npm run gen:orig` 前先確認內容有沒有變。
 - [ ] **問後端**：上面 16 個 `ubs5` 節的韋式 / 聯式 `+` 標記為什麼沒有了，是有意還是資料還沒補？
-- [ ] **若 UBS6 不授權離線**：需要像 `rt-nui.php`（見 [z261011a](z261011a(rt-nui.php與rt.php的差別).md)）那樣的「一次取整章」API —— **`qp-nui.php`**，因為現在逐節打 qp.php：
+- [ ] **後端的 [`ubs5.csv`](ubs5.csv) / [`ubs6.csv`](ubs6.csv)**(2026-11-09 補)：`id|engs|chap|sec`，id 就是全書節號(可1:1 = 24217、啟22:21 = 31104)，也證實 `qp.php` 的 prev / next 用 id ± 1 查 `unv` 成立。共 29 + 151 = 180 節，分布在新約 71 章，**每章最多 8 節**(啟18)，其餘 190 章沒有任何 UBS5 / UBS6 的改動。⇒ 前端可以內嵌這份清單：不在清單的節，離線的新約原文 (韋式 + UBS4) 就是最新版，不必打 qp.php；在清單的章，逐節打也最多 8 次。整章 API 因此是「更好」而不是「必要」。
+  - **已做 (2026-11-11)**：`npm run gen:ubsverses` (`tools/gen_ubs_verses.mjs`) 把兩個 csv 合併成 [`index/ubs_verses.json`](../index/ubs_verses.json) (`rows:[[book,chap,sec,5|6]…]`，180 節 2.8 KB，同一節兩邊都有時 UBS6 優先)；`index/ubsVerses.es2023.js` 有 `parseUbsCsv` / `mergeUbsCsv` / `ubsVerseIndex` (`editionOf` / `hasChap` / `versesOfChap` / `chaps`) 與 `loadUbsVersesAsync()` (載入失敗當作清單是空的，全當 UBS4，等於退回離線資料)。`tests/ubsVerses.test.js` 檢查：清單與 csv 重新合併相同 (csv 在 .gitignore，沒有就略過)、與 `tools/.cache/ubs_scan.json` 的 qp.php 實測逐節相同 (有快取才跑)、180 節 / 71 章 / 每章最多 8 節、節號在書卷範圍內。後端清單增減時：更新 `docs/ubs5.csv` / `ubs6.csv` → `npm run gen:ubsverses` → 若有新的差異再 `npm run gen:ubsdiff -- --rescan`。
+- [ ] **[`docs/qp-nui.php`](qp-nui.php)**(2026-11-09 寫，2026-11-11 已上傳 `bkbible.fhl.net/json/qp-nui.php`，`bible.fhl.net` 尚未同步 (404)；定稿比草稿只多了 `ubs_ping` 的 SSRF 防護：連線固定 `127.0.0.1`，Host 過白名單後放進標頭)。開發用的 proxy (VirtualApi，port 15600) 已加 `/json/qp-nui.php` → bkbible，快取 `./data/qp_nui/`。已實測：馬可 1 整章 45 節、1/2/4 節是 ubs6 且附 `ubs4Word`，馬太 1 全 ubs4，`disubs5=1` 全 ubs4。原本的備註：：沒帶 `sec` 回整章 `verses:[{sec, ubs, ubs4Word?, record}]` + `scope:"chapter"`，`parsing=0` 只要每節文字，單節輸出同 qp.php。等後端上線並確認 `record` 每筆欄位 / `ubs4Word` 後，前端再做整章快取與左欄綜合顯示。
+- [ ] **若 UBS6 不授權離線**(以下是當初的規格想法，實作見上一條)：需要像 `rt-nui.php`（見 [z261011a](z261011a(rt-nui.php與rt.php的差別).md)）那樣的「一次取整章」API —— **`qp-nui.php`**，因為現在逐節打 qp.php：
   - 沒帶 `sec`（或 `sec=0`）→ 整章，現行 qp.php 回 0 筆。
   - 輸出：同 qp.php 的 `record`，但多個節的資料要能分開，建議 `record` 改成 `verses: [{sec, record:[…]}]`（或每筆 record 都帶 `sec`，現在已有 `sec` 欄位，只要把 wid=0 的整節也一起回），並帶 `scope: "chapter"`（讓新前端偵測舊後端：舊後端回 success、0 筆、沒有 `scope`）。
   - 參數沿用 `engs` / `chap` / `gb` / `disubs5`（或日後的 UBS 參數），回應帶 `ubs`；白名單檢查 `engs`、失敗回 `"status":"fail"` 不要把 SQL 給使用者。

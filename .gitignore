@@ -20,3 +20,12 @@ desktop.ini
 
 # ---- 個人小工具 ----
 call_auto_dir_time.bat
+
+# ---- 參考用，不適合上傳的 ----
+docs/dummy.php
+docs/qp.php
+docs/qp-nui.php
+docs/qp-nui-final.php
+docs/ubs5.csv
+docs/ubs6.csv
+docs/rt-nui.php
