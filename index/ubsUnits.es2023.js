@@ -39,7 +39,7 @@ export function balanceBrackets(tokens) {
 }
 
 /** 比對用的 key：不比標點與大小寫，比重音、氣息與括號 (NFC 會把 oxia 與 tonos 合成同一個) @param {string} t */
-const keyOf = t => t.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}()[\] ]/gu, '')
+export const keyOf = t => t.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}()[\] ]/gu, '')
 
 /** @typedef {{ raw: string, key: string, from: number, to: number }} Atom from / to = 這個詞在字陣列裡的範圍 [from, to) */
 

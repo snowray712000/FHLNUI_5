@@ -11,9 +11,10 @@ import { parsing_bind_word_and_wid_and_wu_es2023 } from './parsing_bind_word_and
  * 同 ubsTokens，但每個字帶著它在 `word` 裡的詞索引 (wid)，畫面上要把差異標在對的字上才用得到
  * @param {string} word
  * @param {'u' | 'w'} [side]
+ * @param {boolean} [keepPunct] `+.` 這種標記後面黏的標點 (切成不是字的一段) 接回前一個字；預設丟掉 (比對用，標點不算)，要畫在畫面上時才接回 (左欄新約原文，ubsDTexts)
  * @returns {{ t: string, wid: number }[]}
  */
-export function ubsTokenInfos(word, side = 'u') {
+export function ubsTokenInfos(word, side = 'u', keepPunct = false) {
     if (!word?.trim()) return []
     const skip = side == 'u' ? 'w' : 'u'
     /** @type {{ t: string, wid: number }[]} */
@@ -26,6 +27,7 @@ export function ubsTokenInfos(word, side = 'u') {
         } else if (/^[)\]]+$/.test(a.w)) { // `δώδεκα,)` 逗號把 `)` 切成不是字的一段，括號要接回前一個字
             if (out.length) out[out.length - 1].t += a.w
         } else if (/^[(\[]+$/.test(a.w)) open += a.w
+        else if (keepPunct && !/[\p{L}\s+]/u.test(a.w) && out.length) out[out.length - 1].t += a.w
     }
     return out
 }

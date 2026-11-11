@@ -33,6 +33,9 @@ export function add_parenttheses_unv_ncv(dtexts_with_addr) {
     if (child.sn != null){
       continue; // 不處理 原文標註。因為 (5421) 會被誤判, 不過詩篇51 會有問題
     }
+    if (child.ubs != null) {
+      continue; // 新約原文的 UBS 差異標籤 [u4,u5:(υἱοῦ θεοῦ)]：括號是原文的，不是譯本的註解，拆開會把標籤複製成好幾份
+    }
 
     const newChildren = processParentheses(child.w);
 

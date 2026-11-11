@@ -24,6 +24,8 @@ const RETRY_MS = 30000
 
 /** @type {Map<string, Promise<Map<number, DUbsVerse> | null>>} "book:chap" → 查詢中 / 已完成的結果 */
 const chapters = new Map()
+/** @type {Map<string, Map<number, DUbsVerse>>} "book:chap" → 已經拿到的結果 (給同步的地方用，ubsVerseIfLoaded) */
+const loaded = new Map()
 /** @type {Map<string, number>} "book:chap" → 失敗的時間 (之後 RETRY_MS 內不重試) */
 const failedAt = new Map()
 let backendHasChapterApi = true
@@ -31,6 +33,7 @@ let backendHasChapterApi = true
 /** 測試用：清掉所有快取與「後端不支援」的記憶 */
 export function resetUbsChapterCache() {
     chapters.clear()
+    loaded.clear()
     failedAt.clear()
     backendHasChapterApi = true
 }
@@ -90,9 +93,10 @@ export async function ubsChapterAsync(book, chap) {
         if (Date.now() - t < RETRY_MS) return null
         failedAt.delete(key)
         chapters.delete(key)
+        loaded.delete(key)
     }
     if (!chapters.has(key)) {
-        chapters.set(key, fetchJsonAsync(ubsChapterUrl(book, chap), { timeout: TIMEOUT_MS }).then(parseUbsChapter).catch(err => {
+        chapters.set(key, fetchJsonAsync(ubsChapterUrl(book, chap), { timeout: TIMEOUT_MS }).then(parseUbsChapter).then(m => { loaded.set(key, m); return m }).catch(err => {
             if (err instanceof NoChapterApiError || /^404\b/.test(String(err?.message))) backendHasChapterApi = false
             else failedAt.set(key, Date.now())
             console.warn('取得整章 UBS 失敗，改逐節查詢：', err?.message ?? err)
@@ -112,4 +116,14 @@ export async function ubsChapterAsync(book, chap) {
 export async function ubs4WordAsync(book, chap, sec) {
     const m = await ubsChapterAsync(book, chap)
     return m?.get(sec)?.ubs4Word ?? null
+}
+
+/**
+ * 同步取某一節的 UBS5 / UBS6 資料 (cvt_others 是同步的)：這一章整章快取已經拿到、而且這節是 UBS5 / UBS6 才有，否則 undefined
+ * (沒抓過 / 抓不到 / 這節是 UBS4 都是 undefined：呼叫端用離線的 UBS4)。要先 await ubsChapterAsync(book, chap)
+ * @param {number} book @param {number} chap @param {number} sec
+ * @returns {DUbsVerse | undefined}
+ */
+export function ubsVerseIfLoaded(book, chap, sec) {
+    return loaded.get(`${book}:${chap}`)?.get(sec)
 }

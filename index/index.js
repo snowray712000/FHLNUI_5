@@ -81,6 +81,7 @@ import { LecCopyTable } from './LecCopyTable.es2023.js' // 經文反白後的「
 import { hash_change_on_initial } from './hash_change_on_initial.js'
 import { BookRegistry } from './BookRegistry.es2023.js'
 import './BookNameStyle.es2023.js' // 次經的書名用哪一套 (載入時就套用)
+import './ubsFold.es2023.js' // 新約原文「點擊展開」的 UBS 差異標籤 (原文分頁與左欄共用)
 import { Hash_Changed } from './Hash_Changed.js'
 (function (root) {
     // // 相容其它 .js 還沒有重構成 import export 格式

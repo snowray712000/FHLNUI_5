@@ -10,6 +10,7 @@ import { Hash_DAddress } from "../Hash_DAddress_es2023.js";
 import { ParagraphData } from '../ParagraphData_es2023.js'
 import { grouping_by_paragraph } from "../grouping_by_paragraph.js";
 import { cvt_others } from "../cvt_others.js";
+import { ubsChapterAsync } from "../UbsChapter.es2023.js";
 import { grouping_by_paragraph_for_dtexts_with_addr } from '../grouping_by_paragraph_for_dtexts_with_addr.js'
 // 並排 (mode 1/3)：render_grid()，CSS Grid (docs/z260930d)
 // <div#lecMain>
@@ -201,6 +202,12 @@ async function build_view_model(rspArr, mode) {
     for (let iver = 0; iver < rspArr.length; iver++) {
         const version = rspArr[iver].version;
         const one_result = rspArr[iver];
+
+        // 新約原文：最新版 (UBS5 / UBS6) 的字要先取回來 (整章一次，docs/z261026a)；拿不到就用離線的 UBS4，cvt_others 是同步的所以在這裡等
+        if (version === 'fhlwh') {
+            const chaps = [...new Set(one_result.record.map(a1 => `${a1.book}:${a1.chap}`))].map(k => k.split(':').map(Number));
+            await Promise.all(chaps.map(([b, c]) => ubsChapterAsync(b, c)));
+        }
 
         let dtexts_with_addrs = cvt_others(
             version,

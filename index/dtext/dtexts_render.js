@@ -1,4 +1,5 @@
 /// <reference path='./../../libs/jsdoc/jquery.js' />
+import { groupEl, mk } from '../ubsUnitsView.es2023.js'
 /**
  * @typedef {import("./../DText.js").DText} DText
  */
@@ -31,6 +32,11 @@ function dtext_render(dtext) {
     // Br
     if (dtext?.isBr) {
         return $('<br/>');
+    }
+
+    // 新約原文的 UBS / 韋式差異標籤 (ubsDTexts.es2023.js)：[u6,w: 與 ]，以及其他版本的一組 [u4,u5:字]
+    if (dtext?.ubs) {
+        return $(dtext.ubs.kind == 'g' ? groupEl({ vers: dtext.ubs.vers, words: [], text: dtext.ubs.text }, dtext.ubs.how) : mk('ubs-bk', dtext.ubs.text));
     }
 
     // rawTable - raw string content

@@ -15,6 +15,9 @@ import { attach_sn_text } from "./attach_sn_text.js";
 import { text_like_foot } from "./cvt_other_text_like_foot.js";
 import { split_wu_plus, add_wu_label } from "./cvt_others_wu_plus.js";
 import { cleanUbs6Html, splitUbsRefs } from "./ubs6Text.es2023.js";
+import { composeUbsDTexts } from "./ubsDTexts.es2023.js";
+import { ubsVerseIfLoaded } from "./UbsChapter.es2023.js";
+import { getUbsView } from "./UbsVersion.es2023.js";
 /**
  * @typedef {[number, number, number, string]} RecordWithAddr // [book, chap, sec, text]
  */
@@ -74,7 +77,13 @@ function cvt_one(record_with_addr, version) {
         add_sn_text(dtexts_with_addr, version);
     }
 
-    if (version === 'fhlwh') dtexts_with_addr[3] = add_wu_label(dtexts_with_addr[3]);
+    // - 新約原文：畫最新版 (UBS6) 的字 + 差異標籤 [u6,w:字][u4,u5:字] (同原文分頁，docs/z261026a)；處理不了的節退回舊的 (韋：)(聯：)
+    //   最新版的字來自 UbsChapter 的整章快取 (呼叫端要先 await ubsChapterAsync)，沒有就是離線的 UBS4
+    if (version === 'fhlwh') {
+        const [book, chap, sec] = dtexts_with_addr;
+        dtexts_with_addr[3] = composeUbsDTexts(dtexts_with_addr[3], { entry: ubsVerseIfLoaded(book, chap, sec), view: getUbsView() })
+            ?? add_wu_label(dtexts_with_addr[3]);
+    }
 
     // - 七十士譯本的 SN 顯示 <G2250>：它在舊約，並排的和合本、馬索拉原文是希伯來文 SN，只有數字會誤會是同一個字
     if (version === 'lxx') add_tp_to_sn_label(dtexts_with_addr[3]);

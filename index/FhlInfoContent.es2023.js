@@ -233,16 +233,14 @@ export class FhlInfoContent {
                 $('.parsingUbsMode').off('change').on('change', function (event) {
                     setUbsView({ scope: /** @type {any} */ (event.currentTarget.value) })
                     parsing_render_async()
+                    rerenderLectureIfFhlwh()
                 })
                 $('.parsingUbsHow').off('change').on('change', function (event) {
                     setUbsView({ how: /** @type {any} */ (event.currentTarget.value) })
                     parsing_render_async()
+                    rerenderLectureIfFhlwh()
                 })
-                // 點擊展開的差異標籤 (docs/261031a)：點一下展開 / 收合那一組的字
-                $('#parsingTop').off('click.ubs').on('click.ubs', '.ubs-fold', function (event) {
-                    event.currentTarget.classList.toggle('ubs-open')
-                    event.stopPropagation()
-                })
+                // 點擊展開的差異標籤 (.ubs-fold) 由 ubsFold.es2023.js 在 document 上統一處理
                 $('.parsingSecBack, .parsingSecNext').off('click').on('click', function (event) {
                     let ps = TPPageState.s
                     const bookLast = ps.bookIndex
@@ -362,3 +360,9 @@ $(function () {
         })
     });
 })
+
+/** 差異標籤的設定 (顯示什麼 / 怎麼顯示) 左欄的新約原文也跟著用，所以左欄有顯示新約原文時要重畫 (docs/z261026a) */
+function rerenderLectureIfFhlwh() {
+    const ps = TPPageState.s
+    if ([].concat(ps.version ?? []).includes('fhlwh')) FhlLecture.s.render(ps)
+}

@@ -75,8 +75,8 @@ export function applyUbsView(children, p, view) {
     return out
 }
 
-/** @param {string} cls @param {string} text */
-function mk(cls, text) {
+/** 標籤裡的一小段 (版本名、括號…)，原文分頁與左欄新約原文共用 @param {string} cls @param {string} text */
+export function mk(cls, text) {
     const e = document.createElement('span')
     e.className = cls
     e.textContent = text
@@ -87,7 +87,7 @@ function mk(cls, text) {
  * u6 以外的一組：`[u4,u5:字]`，點擊方式先只寫 `[u4,u5]`
  * @param {import('./ubsUnits.es2023.js').UbsGroup} g @param {'click' | 'inline'} how
  */
-function groupEl(g, how) {
+export function groupEl(g, how) {
     const e = document.createElement('span')
     e.className = `ubs-g ${g.vers.includes('w') ? 'ubs-g-w' : 'ubs-g-u'}${how == 'click' ? ' ubs-fold' : ''}`
     e.dataset.vers = g.vers.join(',')
