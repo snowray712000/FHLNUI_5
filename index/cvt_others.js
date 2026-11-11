@@ -18,6 +18,7 @@ import { cleanUbs6Html, splitUbsRefs } from "./ubs6Text.es2023.js";
 import { composeUbsDTexts } from "./ubsDTexts.es2023.js";
 import { ubsVerseIfLoaded } from "./UbsChapter.es2023.js";
 import { getUbsView } from "./UbsVersion.es2023.js";
+import { Gnt6Sn_json, embedGnt6Sn } from "./gnt6Sn.es2023.js";
 /**
  * @typedef {[number, number, number, string]} RecordWithAddr // [book, chap, sec, text]
  */
@@ -51,7 +52,11 @@ function cvt_one(record_with_addr, version) {
     if (version === 'chdc') cleanChdc(dtexts_with_addr);
 
     // - UBS6 (gnt6)：<css style=…> 換成 span.usfm-em、<br/> 後面的換行拿掉 (不然一個 br 變兩行)，要在換行處理前 (docs/z261026b)
-    if (version === 'gnt6') for (const dt of dtexts_with_addr[3]) if (typeof dt.w === 'string') dt.w = cleanUbs6Html(dt.w);
+    //   再把 SN 嵌回每個字後面 (`<WG…>`，資料 gnt6_sn.json.gz，呼叫端要先 await Gnt6Sn_json.s.loadAsync()；沒載入、字對不上就不嵌，docs/z261111a)
+    if (version === 'gnt6') {
+        const row = Gnt6Sn_json.s.rowOf(dtexts_with_addr[0], dtexts_with_addr[1], dtexts_with_addr[2]);
+        for (const dt of dtexts_with_addr[3]) if (typeof dt.w === 'string') dt.w = embedGnt6Sn(cleanUbs6Html(dt.w), row);
+    }
 
     // - 將換行符號替換成 <br/>。 這樣後面的操作才一致 
     // - 一定要在 title 前處理
@@ -70,10 +75,17 @@ function cvt_one(record_with_addr, version) {
     if (version === 'csb_foot') replaceCsbFootReference(dtexts_with_addr);
     doUsingDOMParsor(dtexts_with_addr);
 
+    // - UBS6 小標的 (#Mt 3:1-12; Luke 3:1-9|) 是英文書名：顯示跟串珠一樣 (ps.tsk_show_mode)，所以先自己切成 ref，不走 addReference。
+    //   要在 add_sn_text 前：gnt6 有 SN 後會走 attach_sn_text，它會把標點切開，`#…|` 就不在同一個 DText 了 (docs/z261111a)
+    if (version === 'gnt6') {
+        const ps = TPPageState.s;
+        dtexts_with_addr[3] = splitUbsRefs(dtexts_with_addr[3], { isgb: ps.gb == 1, showMode: ps.tsk_show_mode ?? 1 });
+    }
+
     // - 新約原文 + 韋式 + 聯式 +，要在 add_sn_text 前後各作一步
     if (version === 'fhlwh') dtexts_with_addr[3] = split_wu_plus(dtexts_with_addr[3]);
 
-    if (['unv', 'kjv', 'rcuv', 'fhlwh', 'bhs', 'lxx'].indexOf(version) != -1) {
+    if (['unv', 'kjv', 'rcuv', 'fhlwh', 'bhs', 'lxx', 'gnt6'].indexOf(version) != -1) {
         add_sn_text(dtexts_with_addr, version);
     }
 
@@ -81,7 +93,7 @@ function cvt_one(record_with_addr, version) {
     //   最新版的字來自 UbsChapter 的整章快取 (呼叫端要先 await ubsChapterAsync)，沒有就是離線的 UBS4
     if (version === 'fhlwh') {
         const [book, chap, sec] = dtexts_with_addr;
-        dtexts_with_addr[3] = composeUbsDTexts(dtexts_with_addr[3], { entry: ubsVerseIfLoaded(book, chap, sec), view: getUbsView() })
+        dtexts_with_addr[3] = composeUbsDTexts(dtexts_with_addr[3], { entry: ubsVerseIfLoaded(book, chap, sec), view: getUbsView(), gnt6Sn: Gnt6Sn_json.s.rowOf(book, chap, sec) })
             ?? add_wu_label(dtexts_with_addr[3]);
     }
 
@@ -89,13 +101,8 @@ function cvt_one(record_with_addr, version) {
     if (version === 'lxx') add_tp_to_sn_label(dtexts_with_addr[3]);
 
     addParentheses(dtexts_with_addr);
-    // - UBS6 小標的 (#Mt 3:1-12; Luke 3:1-9|) 是英文書名：顯示跟串珠一樣 (ps.tsk_show_mode)，所以先自己切成 ref，不走 addReference
-    if (version === 'gnt6') {
-        const ps = TPPageState.s;
-        dtexts_with_addr[3] = splitUbsRefs(dtexts_with_addr[3], { isgb: ps.gb == 1, showMode: ps.tsk_show_mode ?? 1 });
-    } else {
-        addReference(dtexts_with_addr, version); // gnt6 不走：setRefScriptation 的 VerseRange 解析不了「3:1-9, 15-17」會把 isRef 拿掉
-    }
+    // - gnt6 的小標出處在前面 splitUbsRefs 處理過了，不走 addReference：setRefScriptation 的 VerseRange 解析不了「3:1-9, 15-17」會把 isRef 拿掉
+    if (version !== 'gnt6') addReference(dtexts_with_addr, version);
     if (!['rcuv','unv'].includes(version)){
         runAddFoot(dtexts_with_addr, version);
     }

@@ -7,13 +7,15 @@
  * - 最新版 (u6) 是離線資料沒有的：ubs5 / ubs6 的節由後端整章快取 (UbsChapter) 給 `entry.word`；其餘節 UBS5 = UBS6 = UBS4
  *
  * 結果跟原文分頁一樣：畫 u6 (最新版) 的字，有差異的地方前後加 `[u6,w:字][u4,u5:字]` 標籤。
- * - 字沒變的地方 (u6 = UBS4) 保留原本帶 SN 的 DText，可以點；u6 改過的字是後端的純文字，沒有 SN
+ * - 字沒變的地方 (u6 = UBS4) 保留原本帶 SN 的 DText，可以點；u6 改過的字是後端的純文字，
+ *   SN 從 gnt6_sn.json.gz 的 u6 欄補上 (opt.gnt6Sn，docs/z261111a)；沒有資料或字對不上就沒有 SN
  * - 韋式那一條拿掉，只在標籤裡
  * - 對不上 (字數、分界落在同一個 DText 中間…) 一律回 null，呼叫端退回舊的 `(韋：)(聯：)` 畫法，不會讓這節壞掉
  */
 
 import { ubsTokenInfos } from './ubsDiff.es2023.js'
 import { balanceBrackets, buildUnits, keyOf, visibleGroups } from './ubsUnits.es2023.js'
+import { u6SnsOf } from './gnt6Sn.es2023.js'
 
 /**
  * @typedef {import('./DText.js').DText} DText
@@ -87,8 +89,30 @@ const bk = text => ({ w: text, ubs: { kind: 'bk', text } })
 const groupDt = (g, how) => ({ w: `[${g.vers.join(',')}:${g.text}]`, ubs: { kind: 'g', vers: g.vers, text: g.text, how } })
 
 /**
+ * u6 改過的字 (u6 字陣列 [from, to)) → DText：有 SN 的字後面接 SN 標記，格式同 cvt_others 解析 `字<WG123>` 的結果
+ * @param {string[]} u6 要畫的 u6 字 (不成對的括號已拿掉) @param {number} from @param {number} to @param {(string | null)[] | null} sns
+ * @param {string[]} fallback unit.words.u6 (沒有 SN 時照舊整串一個 DText)
+ * @returns {DText[]}
+ */
+function u6Dtexts(u6, from, to, sns, fallback) {
+    if (sns == null || !sns.slice(from, to).some(a => a != null)) return [{ w: fallback.join(' ') }]
+    /** @type {DText[]} */
+    const out = []
+    for (let i = from; i < to; i++) {
+        if (i > from) out.push({ w: ' ' })
+        const sn = sns[i]
+        const m = /^([\s\S]*?[\p{L}\p{M}’᾽ʼ])([^\p{L}\p{M}’᾽ʼ]*)$/u.exec(u6[i]) // 字 + 後面的標點 (`θεοῦ.`)，SN 標在字後面、標點前面
+        if (sn == null || m == null) { out.push({ w: u6[i] }); continue }
+        out.push({ w: m[1], sn, tp: 'G' }, { w: `<${sn}>`, sn, tp: 'G', tp2: 'WG' })
+        if (m[2]) out.push({ w: m[2] })
+    }
+    return out
+}
+
+/**
  * @param {DText[]} dtexts split_wu_plus + attach_sn_text 之後的 DText
- * @param {{ entry?: { ubs: 'ubs5' | 'ubs6', word: string }, view: UbsView }} opt entry = 後端整章快取裡這一節 (ubs5 / ubs6 才有)
+ * @param {{ entry?: { ubs: 'ubs5' | 'ubs6', word: string }, view: UbsView, gnt6Sn?: import('./gnt6Sn.es2023.js').DGnt6SnRow }} opt
+ *   entry = 後端整章快取裡這一節 (ubs5 / ubs6 才有)；gnt6Sn = gnt6_sn.json.gz 這一節 (u6 的字的 SN)
  * @returns {DText[] | null} null = 這節處理不了，用舊畫法
  */
 export function composeUbsDTexts(dtexts, opt) {
@@ -106,6 +130,8 @@ export function composeUbsDTexts(dtexts, opt) {
     const u6 = entry ? ubsTokenInfos(entry.word, 'u', true).map(a => a.t) : u4 // 畫在畫面上，標點接回字上
     if (u6.length == 0 || u4.length == 0) return null
     const u5 = entry?.ubs == 'ubs5' ? u6 : u4
+    const u6Sns = entry ? u6SnsOf(opt.gnt6Sn, u6) : null
+    const u6Show = balanceBrackets(u6) // 畫的字同 unit.words.u6 (不成對的括號拿掉)
 
     const units = buildUnits({ w, u4, u5, u6 })
     if (units.length == 0 && !entry) return uStream
@@ -147,10 +173,10 @@ export function composeUbsDTexts(dtexts, opt) {
             const orig = uStream.slice(start, end + 1)
             if (lead) orig[0] = { ...orig[0], w: /** @type {string} */ (orig[0].w).slice(lead.length) }
             /** @type {DText[]} */
-            const base = !hasU6 ? [] : keepOrig ? orig : [{ w: unit.words.u6.join(' ') }]
+            const base = !hasU6 ? [] : keepOrig ? orig : u6Dtexts(u6Show, unit.from, unit.to, u6Sns, unit.words.u6)
             out.splice(start, end - start + 1, ...(lead ? [{ w: lead }] : []), ...labelled(base, unit, groups, hasU6, view.how))
         } else { // UBS4 在這裡沒有字 (別的版本多了字)：插在前一個字後面
-            const base = hasU6 ? [{ w: unit.words.u6.join(' ') }] : []
+            const base = hasU6 ? u6Dtexts(u6Show, unit.from, unit.to, u6Sns, unit.words.u6) : []
             const ins = labelled(base, unit, groups, hasU6, view.how)
             if (ins.length == 0) continue
             if (a > 0 && a < uToks.length && uToks[a - 1].last === uToks[a].first) return null

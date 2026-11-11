@@ -993,12 +993,16 @@ function mouseenter_sn_dialog(e) {
             let chap = one.chap
             let sec = one.sec
 
-            // 即時 SN 的 SN 來自 UBS4 (離線新約原文)，所以固定 UBS4，不然後端預設的 UBS6 字序 / 字形可能對不上 (docs/z261026a)
-            let endpoint = `/json/qp.php?engs=${engs}&chap=${chap}&sec=${sec}&gb=0${qpUbsQuery('ubs4')}`
+            // 即時 SN 的 SN 來自 UBS4 (離線新約原文)，所以先查 UBS4，不然後端預設的 UBS6 字序 / 字形可能對不上 (docs/z261026a)
+            // UBS6 (gnt6) 欄、左欄新約原文最新版改過的字，SN 可能是 UBS4 沒有的：UBS4 這節找不到這個 SN 就改查最新版 (docs/z261111a)
             let host = isRDLocation() ? 'https://bible.fhl.net' : ''
-            let url = host + endpoint
+            const urlOf = which => `${host}/json/qp.php?engs=${engs}&chap=${chap}&sec=${sec}&gb=0${qpUbsQuery(which)}`
+            const hasSn = jo => jo?.status == "success" && (jo.record ?? []).some((r, i) => i > 0 && (String(r.sn ?? '').replace(/^0*/, '') || '0') == one.sn)
+            const isNT = one.tp == 'G' && one.book >= 40 && one.book <= 66
 
-            fetchJsonAsync(url).then(
+            fetchJsonAsync(urlOf('ubs4')).then(jo => isNT && jo?.status == "success" && !hasSn(jo)
+                ? fetchJsonAsync(urlOf('latest')).then(jo2 => hasSn(jo2) ? jo2 : jo, () => jo)
+                : jo).then(
                 /**
                  * @param {IDParsingResult} a1
                  */

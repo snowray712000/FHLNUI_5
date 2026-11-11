@@ -5,6 +5,7 @@ import { cvt_ref_to_chinese } from './tsks/cvt_ref_to_chinese.js'
  * UBS6 (qsb.php `gnt6`) 經文的整理 (docs/z261026b)
  * - `<css style="font-style: italic; -bmc-usfm-tag: em;">…</span>`：標籤開頭是 css、結尾是 span，DOMParser 看不懂；
  *   換成 `<span class="usfm-em">`，樣式走 css 變數 (fhl.css `--usfm-em-style`)。沒有 `-bmc-usfm-tag` 的就只留文字
+ * - 字面的 `\r\n` (反斜線 r 反斜線 n，太 1:23) 當成換行
  * - `<br/>` 後面再接一個換行 (`<br/>\r\n`)：cvt_others 會把換行也當成 br，變成兩行，所以 br 後面的換行拿掉
  * - 小標 `<h3><i>(#Mt 3:1-12; Luke 3:1-9, 15-17|)</i></h3>` 是英文書名的交互參照：splitUbsRefs 轉成跟串珠一樣的 ref
  */
@@ -15,6 +16,7 @@ import { cvt_ref_to_chinese } from './tsks/cvt_ref_to_chinese.js'
  */
 export function cleanUbs6Html(html) {
     return String(html ?? '')
+        .replace(/\\r\\n|\\n/g, '\n') // 太 1:23 的資料是字面的 `\r\n` (反斜線)，當成真的換行
         .replace(/<css\s+style="([^"]*)">([\s\S]*?)<\/span>/gi, (_, style, inner) => {
             const tag = /-bmc-usfm-tag:\s*([\w-]+)/.exec(style)?.[1]
             return tag ? `<span class="usfm-${tag}">${inner}</span>` : inner

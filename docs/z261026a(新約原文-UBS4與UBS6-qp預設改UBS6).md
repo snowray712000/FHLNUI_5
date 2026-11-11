@@ -88,7 +88,7 @@ qp.php 預設改成 UBS6 後，原文分頁的字 / 字序 / 字形與旁邊的�
     - 標籤的 DText：`{ w: 可讀文字, ubs: { kind: 'bk', text } | { kind: 'g', vers, text, how } }`；`dtexts_render` 畫成 `span.ubs-bk` / `span.ubs-g` (同原文分頁的 `mk` / `groupEl`)；`add_parenttheses_unv_ncv` 要跳過有 `ubs` 的 DText (標籤文字有括號，會被當譯本註解拆成好幾份)；「點擊展開」改成 `ubsFold.es2023.js` 在 document 上統一綁 (原本只綁 `#parsingTop`)；css 的標籤樣式加上 `.lec`。
     - 退路：compose 回 null (字對不上、有巢狀 DText、最新版是空的…) → 舊的 `(韋：)(聯：)` 畫法，整節不會壞。拿不到整章 (後端沒有 qp-nui.php / 網路失敗) → 全當 UBS4，等於舊行為只是標籤換了寫法。
     - **驗證 (瀏覽器，全部 7959 個新約節 × 4 種設定)**：沒有任何一節退回舊畫法、沒有錯誤；畫出來的底 (去掉標籤與 SN 標記) 的字與預期的最新版逐節相同，只有路 24:3 不同 (資料本身 `+` 只有 2 個，不是 3 的倍數，一直是這樣)；標籤開關成對；全部差異 1486 節有標籤 (只韋式 1451、只 UBS 179)。`tests/ubsDTexts.test.js` 17 個。
-    - 已知限制：u6 改過的字沒有 SN (不能點、SN 顯示被篩掉)；標籤裡其他版本的字也沒有；交互參照預覽、搜尋結果的新約原文用同一個 `cvt_others`，但不會先抓整章，所以沒有最新版的字 (只有韋式 / UBS4 的標籤)；`qp-nui.php` 還沒同步前 (404) 會當作拿不到、退回舊行為 (同步後已不會發生，保留當退路)。
+    - 已知限制：u6 改過的字沒有 SN (不能點、SN 顯示被篩掉) → 已補 (`gnt6_sn.json.gz` 的 u6 欄，docs/z261111a)；標籤裡其他版本的字也沒有；交互參照預覽、搜尋結果的新約原文用同一個 `cvt_others`，但不會先抓整章，所以沒有最新版的字 (只有韋式 / UBS4 的標籤)；`qp-nui.php` 還沒同步前 (404) 會當作拿不到、退回舊行為 (同步後已不會發生，保留當退路)。
   - **實測 (proxy → bkbible)**：馬可 1、徒 7、啟 18、雅 2、猶 1 共 18 節，`ubs4Word` 與 `qp.php?…&disubs5=1` 全部相同；ubs 欄位全相同；最新版的 `word` 有 3 節不同 (徒 7:22、啟 18:6、啟 18:19)，原因是**兩台後端的 UBS6 資料不一樣**，不是程式問題：bible.fhl.net 的 `qp.php` 還是舊的 (徒 7:22 `Μωϋσῆς + +  + πάσῃ`、啟 18:19 少一個 `καὶ`)，bkbible 的 `qp.php` 與 `qp-nui.php` 已是修過的 (`Μωϋσῆς πάσῃ`、`καὶ λέγοντες`)。bible.fhl.net 同步後這 3 節的右側原文分頁 (逐節 `qp.php`) 與整章會一致。
   - **同步後的後端資料 (2026-11-11 晚)**：`bible.fhl.net` 的 `qp-nui.php` 已上線，但它與 `qp.php` 用的 UBS6 資料表 (`fhlwhparsing_gnt6`) **還是舊的**：徒 7:22 仍是 `Μωϋσῆς + +  + πάσῃ`、啟 18:19 仍少一個 `καὶ`，與 bkbible 修過的版本不同 (整章 JSON 的 `word` 與 bkbible 有差，其餘欄位相同)。這是後端資料還沒同步，前端不用改；同步後 proxy 的快取 (`./data/qp_nui/v1`) 要清 / 把 `QP_CACHE_VERSION` 加 1，不然會一直拿到舊資料。
 - [ ] **若 UBS6 不授權離線**(以下是當初的規格想法，實作見上一條)：需要像 `rt-nui.php`（見 [z261011a](z261011a(rt-nui.php與rt.php的差別).md)）那樣的「一次取整章」API —— **`qp-nui.php`**，因為現在逐節打 qp.php：
@@ -97,4 +97,4 @@ qp.php 預設改成 UBS6 後，原文分頁的字 / 字序 / 字形與旁邊的�
   - 參數沿用 `engs` / `chap` / `gb` / `disubs5`（或日後的 UBS 參數），回應帶 `ubs`；白名單檢查 `engs`、失敗回 `"status":"fail"` 不要把 SQL 給使用者。
   - 前端：`parsing_api_async` / `ai_parsing_get_data_async`（AI 一次要多節）改成整章快取，換節不必再打；即時 SN 小視窗也能用同一份快取。
 - [ ] 註記目前只比字、不比標點；若要標出 UBS5 / UBS6 的標點 / 分段修訂 (UBS6 與 NA29 差在標點與分段) 要改 `ubsTokens`。
-- [ ] 若要做「新約原文 (UBS6)」文本欄：`gnt6` 沒有 SN，要靠 qp 的 UBS6 字彙分析反推（類似 `gen:lxx` 的做法）或等後端提供 UBS6 的 SN 版。
+- [x] 「UBS6 譯本」(`gnt6`) 的 SN：`gen:gnt6sn` 把每個字對到 UBS4 / qp 的 UBS6 字彙分析，只存 SN (`index/gnt6_sn.json.gz`)，見 docs/z261111a。

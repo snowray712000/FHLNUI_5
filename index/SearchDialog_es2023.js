@@ -11,6 +11,7 @@ import { copy_text_to_clipboard } from './copy_text_to_clipboard_es2023.js'
 import { greekLooseRegexSource } from './greekToFhlCode.es2023.js'
 import { hebLooseRegexSource, isHebrewKeyword } from './hebCode.es2023.js'
 import { cvt_others } from './cvt_others.js'
+import { Gnt6Sn_json } from './gnt6Sn.es2023.js'
 import { renderVerseGrid, renderVerseGridHeader, effectiveLayout, labelTemplate, readLabelW, addLabelHandle, isMergedWithPrev, extendVerseLabel, mergedPlaceholderDTexts } from './VerseGrid.es2023.js'
 import { ColWidth } from './ColWidth.es2023.js'
 import { SnFilter } from './SnFilter.es2023.js'
@@ -536,6 +537,7 @@ async function toVerseRowsAsync(rows) {
     const dtextsOf = new Map()
     const isFootLoad = TPPageState.s.foot_note_show_method == 2
     await Promise.all([...recordsOfVer].map(async ([ver, records]) => {
+        if (ver === 'gnt6') await Gnt6Sn_json.s.loadAsync() // UBS6 的 SN (docs/z261111a)
         const dtexts_with_addr = cvt_others(ver, records)
         // 使徒教父的注腳沒有整章查詢 (AF/rt.php 一則一次請求)，搜尋結果一次太多，所以維持【n】，點了才查 (showFootPopupAsync)；次經沒有注腳
         if (isFootLoad && corpusOfVersion(ver) == null && !isApoVersion(ver)) await queryFootsAsync(dtexts_with_addr, ver).catch(e => console.warn('注腳載入失敗', ver, e)) // 失敗仍顯示經文 (注腳維持【n】)
