@@ -32,12 +32,52 @@ npm run dev
 | `npm run preview` | 預覽 `dist/` (5175) |
 | `npm test` | Vitest 單元測試 (`tests/**/*.test.js`) |
 | `npm run depgraph` | 重新產生模組依賴圖 `docs/dependency-graph.mmd` |
-| `npm run gen:orig` | 從信望愛公開的 `bible_parsing.zip` 重新產生新舊約原文 (嵌 SN) `index/bible_fhlwh.json.gz`、`index/bible_bhs.json.gz`，與舊約希伯來文搜尋資料 `index/bible_bhs_code.json.gz` |
-| `npm run gen:af` | 逐書逐章打信望愛 `qaf.php`，重新量出使徒教父 17 本 (201–217) 的章節數，產生 `index/af_books.json` (需要網路，約 300 個請求) |
-| `npm run gen:s2t` | 逐章下載和合本、新譯本的繁體與簡體，逐字對齊產生簡體 → 繁體對照表 `index/s2t.json` (需要網路，約 4800 個請求；使徒教父搜尋用) |
-| `npm run check:data` | 檢查上面這些資料檔是否已過期 (信望愛更新了 zip)，只送 HEAD 不下載 |
+| `npm run check:data` | 檢查由 `bible_parsing.zip` 產生的資料檔是否已過期，只送 HEAD 不下載；過期 exit 1 |
+| `npm run gen:*` | 重新產生 `index/` 裡的資料檔，見下一節 |
 
 部署時上傳 `dist/` 的內容，注意事項見 [docs/z260925b(dev、build與上傳注意事項).md](docs/z260925b(dev、build與上傳注意事項).md)。
+
+### 資料更新 (gen) 與完整的發版流程
+
+**gen 產生的檔要 commit，`dist/` 不要。** 兩者的差別：
+
+- `dist/` 是 build 產物，隨時可以從原始碼重做，已列在 `.gitignore`，不進 git。
+- `npm run gen:*` 產生的 `index/*.json(.gz)`、`static/search_api/abvphp_snapshot.js`、`index/theme/apple-color-ios.css` 是 build 的**輸入**，要進 git：
+  - 不 build 也要能跑 (`index.html` 直接以原生 ES module 載入，伺服器上沒有 node)，少了這些檔就沒資料
+  - gen 要連網、打幾百到幾千個請求，結果還會隨信望愛後端資料改變，不是每次都能重做出一樣的東西
+  - 有些來源不在 repo (`docs/ubs5.csv`、`ubs6.csv` 在 `.gitignore`)，clone 下來的人跑不了
+  - commit 後才看得到資料的 diff (例如後端改了哪幾節)
+- 下載的原始資料與掃描快取在 `tools/.cache/` (`.gitignore`)，刪掉就會重新下載。
+
+所以 `npm run build` 不會自動跑 gen。gen 是「上游資料有變時」才做的另一步，平常發版只要 build。
+
+**完整的發版流程**
+
+1. 需要時更新資料 (下表)，`npm test` 通過後 commit 資料檔
+2. 改版本號 (見下方「發版」)
+3. `npm run build` → `npm run preview` 檢查 → 上傳 `dist/`
+
+**gen 指令與順序** (上面的步驟要先做；同一步驟裡的指令沒有先後)
+
+| 步驟 | 指令 | 產生 | 來源 / 前提 | 重抓 |
+|---|---|---|---|---|
+| 0 | `check:data` | — | HEAD `bible_parsing.zip`，看步驟 1 要不要重跑 | — |
+| 1 | `gen:orig` | `bible_fhlwh.json.gz`、`bible_bhs.json.gz`、`bible_bhs_code.json.gz` | 信望愛 `bible_parsing.zip` (約 40MB，解成 `tools/.cache/bible_parsing.db`) | zip 的 Last-Modified 變了自動重下載 |
+| 2 | `gen:snpos` | `sn_pos.json.gz` | 步驟 1 的 db (離線) | — |
+| 2 | `gen:snmorph` | `sn_morph_nt.json.gz`、`sn_morph_ot.json.gz` | 步驟 1 的 db (離線) | — |
+| 2 | `gen:lxx` | `bible_lxx.json.gz` | 步驟 1 的 db + qsb.php `lxx` | 刪 `tools/.cache/lxx_qsb.json` |
+| 2 | `gen:ubsverses` | `ubs_verses.json` | `docs/ubs5.csv`、`ubs6.csv` (後端給的清單，不在 repo；離線) | 換新的 csv |
+| 3 | `gen:tvm` | `tvm_table.json` | 步驟 2 的 `sn_morph` + 和合本 qsb.php | 刪 `tools/.cache/unv_qsb.json` |
+| 3 | `gen:ubsdiff` | `ubs_diff.json.gz` | 步驟 1 的 db (韋式) + 逐節 `qp.php` (UBS5 / UBS6，約 2520 個請求) | `npm run gen:ubsdiff -- --rescan` |
+| 3 | `gen:gnt6sn` | `gnt6_sn.json.gz` | 步驟 1 的 `bible_fhlwh` + 步驟 2 的 `ubs_verses` + qsb.php `gnt6` + `qp-nui.php` | `npm run gen:gnt6sn -- --refetch` |
+| 獨立 | `gen:uiabv` | `static/search_api/abvphp_snapshot.js` | `uiabv.php` (2 個請求)；新譯本上架時跑 | 每次都重抓 |
+| 獨立 | `gen:audio` | `audio_bible_index.json` | `new/audio_hb.php` (約 44 個請求) | 每次都重抓 |
+| 獨立 | `gen:af` | `af_books.json` | `api/qaf.php` (約 300 個請求) | 每次都重抓 |
+| 獨立 | `gen:apo` | `apo_books.json` | `api/qsub.php` (約 450 個請求) | 每次都重抓 |
+| 獨立 | `gen:s2t` | `s2t.json` | 和合本、新譯本繁簡 (約 4800 個請求，4–6 分鐘，可中斷續跑) | 刪 `tools/.cache/s2t_chapters.json` |
+| 獨立 | `gen:theme` | `index/theme/apple-color-ios.css` | `node_modules/@fhlnet/color-apple` (升級套件後跑；離線) | — |
+
+步驟 1 重跑後，步驟 2、3 依賴 db 的都要跟著重跑。後端 UBS5 / UBS6 有改時，跑 `gen:ubsdiff -- --rescan` 與 `gen:gnt6sn -- --refetch` (清單增減還要先換 csv 再 `gen:ubsverses`)。各指令的細節寫在 `tools/gen_*.mjs` 檔頭與 [CLAUDE.md](CLAUDE.md) 的 Data Files。
 
 ## 發版
 

@@ -164,7 +164,7 @@ Raw Bible text
 | `docs/z260222e(串珠規畫).md` | Chain reference (串珠) format & plan |
 | `docs/DialogHtml使用心得.md` | DialogHtml tips: initial position relative to a dom, initial width (was `readmeRD.md`) |
 | `docs/z250928a(hash與網址列).md` | Hash/routing architecture notes |
-| `readme.md` | Project README for humans (features, dev/build, layout) |
+| `readme.md` | Project README for humans (features, dev/build, layout); 「資料更新 (gen)」 lists every `gen:*` with order / dependencies / how to force refetch, and why gen outputs are committed but `dist/` isn't |
 | `docs/使用說明.md` | User guide (Chinese), task-oriented. Update it when a release adds or changes a user-visible feature |
 | `docs/dependency-graph.mmd` | Module import graph (mermaid), from `index.js` entry point. Regenerate after large restructuring with `npm run depgraph` |
 
