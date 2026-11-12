@@ -90,7 +90,7 @@ export function attach_sn_text(dtexts, bibleVersion) {
   if (!Array.isArray(dtexts) || dtexts.length === 0) return dtextsClone ?? [];
 
   // 只有這幾個譯本，才會可能有 sn ["unv", "kjv", "rcuv", "fhlwh", "bhs", "lxx", "gnt6"] (gnt6 的 SN 是 gnt6_sn.json.gz 嵌回去的)
-  assert(['unv', 'kjv', 'rcuv', 'fhlwh', 'bhs', 'lxx', 'gnt6'].includes(bibleVersion));
+  assert(['unv', 'kjv', 'rcuv', 'fhlwh', 'bhs', 'lxx', 'gnt6', 'fhlnt'].includes(bibleVersion)); // fhlnt 新約原文 = gnt6 + SN (docs/z261112a)
 
   // 暫時不將「所有譯本」的標點符號都分離，只分離要作這件事的。
   split_punctuation(dtextsClone);

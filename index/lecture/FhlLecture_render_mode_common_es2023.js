@@ -53,7 +53,7 @@ export function addHebrewOrGreekCharClass(version, bibleText) {
 * @param {string} ver - fhlwh lxx bhs
 */
 export function isHebrewOrGeekVersion(ver) {
-    return ['fhlwh', 'lxx', 'bhs'].indexOf(ver) != -1
+    return ['fhlwh', 'fhlnt', 'lxx', 'bhs'].indexOf(ver) != -1
 }
 /**
  * ### 換行處理 \n 變成 <br/> 或 ↩

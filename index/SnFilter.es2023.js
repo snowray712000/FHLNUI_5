@@ -500,7 +500,7 @@ export class SnFilter {
         const data = (tp == 'H' ? Sn_morph_ot_json : Sn_morph_nt_json).s.filecontent?.data
         const all = (data?.[verse.addr] ?? '').split(' ').filter(a => a.startsWith(sn + ':')).map(a => a.slice(sn.length + 1))
         if (all.length == 0) return []
-        const isOrig = ['fhlwh', 'bhs'].includes(verse.ver ?? '')
+        const isOrig = ['fhlwh', 'fhlnt', 'bhs'].includes(verse.ver ?? '')
         const isSameCnt = verse.total.get(tp + sn) == all.length
         let codes = (isOrig || isSameCnt) && nth < all.length ? [all[nth]] : all
         // 和合本的時態碼是逐字的：新約幾乎一對一；舊約不分敘述式/未完成式、連續式/完成式，所以取交集

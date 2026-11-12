@@ -30,6 +30,7 @@ import { canonVersions } from '../lectureVersions.es2023.js'
 import { TPPageState } from '../TPPageState.es2023.js';
 import { BibleConstantHelper } from '../BibleConstantHelper.es2023.js';
 import { get_domain } from './get_domain.js';
+import { qsbVersionOf } from '../qsbVersion.es2023.js';
 /**
  * 
  * @param {DQsbParam} args 
@@ -73,7 +74,7 @@ function gen_payload_qsb(args) {
     const params = new URLSearchParams({
         qstr: qstr,
         engs,
-        version: ver,
+        version: qsbVersionOf(ver), // fhlnt (新約原文) → gnt6 (docs/z261112a)
         strong: sn ? "1" : "0",
         gb: gb ? "1" : "0",
     })

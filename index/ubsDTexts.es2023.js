@@ -84,9 +84,9 @@ function extEnd(stream, idx) {
 }
 
 /** @param {string} text @returns {DText} 標籤的括號 / 版本名 (`[u6,w:`、`]`) */
-const bk = text => ({ w: text, ubs: { kind: 'bk', text } })
+export const bk = text => ({ w: text, ubs: { kind: 'bk', text } })
 /** @param {import('./ubsUnits.es2023.js').UbsGroup} g @param {'click' | 'inline'} how @returns {DText} 其他版本的一組 `[u4,u5:字]` */
-const groupDt = (g, how) => ({ w: `[${g.vers.join(',')}:${g.text}]`, ubs: { kind: 'g', vers: g.vers, text: g.text, how } })
+export const groupDt = (g, how) => ({ w: `[${g.vers.join(',')}:${g.text}]`, ubs: { kind: 'g', vers: g.vers, text: g.text, how } })
 
 /**
  * u6 改過的字 (u6 字陣列 [from, to)) → DText：有 SN 的字後面接 SN 標記，格式同 cvt_others 解析 `字<WG123>` 的結果

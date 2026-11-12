@@ -16,7 +16,11 @@ import { BaseJson } from './BaseJson.es2023.js'
  * @typedef {[number, number, number, string, string] | [number, number, number, string, string, string, string]} DGnt6SnRow
  * [book, chap, sec, 雜湊, SN 串] (+ [u6 雜湊, u6 SN 串]：UBS5 / UBS6 的節，左欄新約原文 composeUbsDTexts 的最新版字用)
  * SN 串以空白隔開，`-` = 這個字沒有 SN
- * @typedef {{ col: string[], gen: string, src: any, data: DGnt6SnRow[] }} DGnt6SnJson
+ * @typedef {[number, number, string, [string, string][], 1?]} DGnt6Mark 差異標籤的一處 (docs/z261112a P1)：
+ *   [gnt6 字陣列的 from, to (to == from = gnt6 這裡沒有字，標籤插在 from 前面), u6 那組的版本 `u6,w`,
+ *    其他組 [[版本 `u4,u5`, 字 (`無` = 沒有字)], …], 1 = gnt6 的字跟後端 u6 的字對不上 (後端資料不一致)]
+ * @typedef {[number, number, number, DGnt6Mark[]]} DGnt6MarksRow [book, chap, sec, 這節的每一處]
+ * @typedef {{ col: string[], gen: string, src: any, data: DGnt6SnRow[], marks?: DGnt6MarksRow[] }} DGnt6SnJson
  */
 
 /**
@@ -120,6 +124,28 @@ export function u6SnsOf(row, u6Words) {
     return sns.map(a => a === '-' ? null : a)
 }
 
+/**
+ * 差異標籤錨點 → 跟 ubsUnits 的 UbsUnit 同形狀 (from / to / groups)，可以直接給 visibleGroups 過濾、照左欄的畫法畫標籤。
+ * from / to 是 gnt6Words 的字索引 (不是 u6 的)；u6 那組的字取自 gnt6 本身
+ * @param {DGnt6Mark[] | undefined} marks 這一節的錨點 (marksOf)
+ * @param {string[]} words 這一節 gnt6 的字 (gnt6Words(...).map(a => a.w))；呼叫端要先確認雜湊 (DGnt6SnRow[3]) 對得上
+ * @returns {{ from: number, to: number, groups: import('./ubsUnits.es2023.js').UbsGroup[], bad: boolean }[]}
+ */
+export function gnt6Units(marks, words) {
+    if (!marks) return []
+    const splitVers = (/** @type {string} */ s) => /** @type {import('./ubsUnits.es2023.js').UbsVer[]} */ (s.split(','))
+    return marks.map(([from, to, mine, others, bad]) => {
+        const ws = words.slice(from, to)
+        return {
+            from, to, bad: bad === 1,
+            groups: [
+                { vers: splitVers(mine), words: ws, text: ws.length ? ws.join(' ') : '無' },
+                ...others.map(([v, text]) => ({ vers: splitVers(v), words: text === '無' ? [] : text.split(' '), text })),
+            ],
+        }
+    })
+}
+
 export class Gnt6Sn_json extends BaseJson {
     /** @type {Gnt6Sn_json} */
     static get s() { return BaseJson._getInstance(Gnt6Sn_json) }
@@ -139,5 +165,19 @@ export class Gnt6Sn_json extends BaseJson {
         if (fc == null) return undefined
         if (this.#byAddr == null) this.#byAddr = new Map(fc.data.map(r => [`${r[0]}:${r[1]}:${r[2]}`, r]))
         return this.#byAddr.get(`${book}:${chap}:${sec}`)
+    }
+
+    /** @type {Map<string, DGnt6Mark[]> | null} */
+    #marksByAddr = null
+    /**
+     * 同步取一節的差異標籤錨點 (docs/z261112a P1；要先 await loadAsync)。沒有差異、沒載入都是 undefined
+     * @param {number} book @param {number} chap @param {number} sec
+     * @returns {DGnt6Mark[] | undefined}
+     */
+    marksOf(book, chap, sec) {
+        const fc = this.filecontent
+        if (fc == null) return undefined
+        if (this.#marksByAddr == null) this.#marksByAddr = new Map((fc.marks ?? []).map(r => [`${r[0]}:${r[1]}:${r[2]}`, r[3]]))
+        return this.#marksByAddr.get(`${book}:${chap}:${sec}`)
     }
 }

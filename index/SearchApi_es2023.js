@@ -1,4 +1,5 @@
 import { fetchTextAsync } from './fetchAsync.es2023.js'
+import { qsbVersionOf } from './qsbVersion.es2023.js'
 import { greekToFhlCode } from './greekToFhlCode.es2023.js'
 import { hebSearchRegex, isHebrewKeyword } from './hebCode.es2023.js'
 import { Bible_bhs_code_json } from './Bible_bhs_code_json.es2023.js'
@@ -225,7 +226,7 @@ export function searchSnAsync(sn, isOld, signal) {
  */
 export async function queryQsbAsync(qstr, opt, signal) {
     const body = new URLSearchParams({
-        version: opt.version, engs: opt.engs ?? 'Gen', strong: opt.strong, gb: opt.gb, qstr,
+        version: qsbVersionOf(opt.version), engs: opt.engs ?? 'Gen', strong: opt.strong, gb: opt.gb, qstr, // fhlnt → gnt6 (docs/z261112a)
     })
     let jo
     try {

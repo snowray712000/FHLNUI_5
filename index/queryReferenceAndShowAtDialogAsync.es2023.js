@@ -20,7 +20,7 @@ import { triggerGoEventWhenPageStateAddressChange } from "./triggerGoEventWhenPa
 
 import { BibleConstantHelper } from "./BibleConstantHelper.es2023.js"
 import { cvt_others } from "./cvt_others.js"
-import { Gnt6Sn_json } from "./gnt6Sn.es2023.js"
+import { prepareCvtAsync } from "./fhlnt.es2023.js"
 import { queryFootsAsync } from "./queryFootsAsync.js"
 import { showFootPopupAsync } from "./showFootPopupAsync.es2023.js"
 
@@ -161,7 +161,7 @@ export function queryReferenceAndShowAtDialogAsync(jo) {
             for (const { ver, r } of ok) {
                 /** @type {[number, number, number, string][]} */
                 const records = r.record.map(a => [a.book ?? BibleConstantHelper.getBookId(a.chineses), a.chap, a.sec, a.bible_text])
-                if (ver === 'gnt6') await Gnt6Sn_json.s.loadAsync() // UBS6 的 SN (docs/z261111a)
+                await prepareCvtAsync(ver, records) // UBS6 (gnt6)、新約原文 (fhlnt) 的 SN 與差異錨點 (docs/z261111a、z261112a)
                 const dtexts_with_addr = cvt_others(ver, records)
                 // foot 注腳 csb 中文標準譯本 cnet NET聖經中譯本 lcc 呂振中譯本
                 if (ps.foot_note_show_method == 2) await queryFootsAsync(dtexts_with_addr, ver)

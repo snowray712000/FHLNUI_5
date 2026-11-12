@@ -92,7 +92,8 @@
         {
           na: 'hg', cna: '希伯來、希臘', od: 5, vers: [
             { na: 'bhs', od: 1 },
-            { na: 'fhlwh', od: 3 },
+            { na: 'fhlnt', od: 2 }, // 新約原文 (最新版 UBS6 + SN + 差異標籤)，前端組的，名稱在 abvphp_api.js 的 extraVersions (docs/z261112a)
+            { na: 'fhlwh', od: 3 }, // 新約原文1993 (UBS4 + 韋式)，abvphp.renamedVersions 改的名；之後隱藏 (P4)
             { na: 'lxx', od: 5 },
             { na: 'gnt6', od: 7 },
           ]

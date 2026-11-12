@@ -361,8 +361,8 @@ $(function () {
     });
 })
 
-/** 差異標籤的設定 (顯示什麼 / 怎麼顯示) 左欄的新約原文也跟著用，所以左欄有顯示新約原文時要重畫 (docs/z261026a) */
+/** 差異標籤的設定 (顯示什麼 / 怎麼顯示) 左欄的新約原文 (fhlnt) 也跟著用，所以左欄有顯示新約原文時要重畫 (docs/z261026a、z261112a)。新約原文1993 (fhlwh) 只有 (韋：)(聯：)，不受影響 */
 function rerenderLectureIfFhlwh() {
     const ps = TPPageState.s
-    if ([].concat(ps.version ?? []).includes('fhlwh')) FhlLecture.s.render(ps)
+    if ([].concat(ps.version ?? []).includes('fhlnt')) FhlLecture.s.render(ps)
 }

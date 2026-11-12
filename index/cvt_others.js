@@ -19,6 +19,7 @@ import { composeUbsDTexts } from "./ubsDTexts.es2023.js";
 import { ubsVerseIfLoaded } from "./UbsChapter.es2023.js";
 import { getUbsView } from "./UbsVersion.es2023.js";
 import { Gnt6Sn_json, embedGnt6Sn } from "./gnt6Sn.es2023.js";
+import { FHLNT, fhlntOfVerse, expandFhlntLabels } from "./fhlnt.es2023.js";
 /**
  * @typedef {[number, number, number, string]} RecordWithAddr // [book, chap, sec, text]
  */
@@ -44,7 +45,17 @@ export function cvt_others(version, bible_text_with_addr) {
  * @param {string} version
  * @returns {RecordWithAddr}
  */
-function cvt_one(record_with_addr, version) {
+function cvt_one(record_with_addr, version, opt = {}) {
+    // - 新約原文 fhlnt (最新版，docs/z261112a)：qsb 的 gnt6 經文插好 SN 標記與差異哨兵；這節對不上就整節改畫新約原文1993 的最新版畫法
+    /** @type {import('./fhlnt.es2023.js').FhlntSlot[]} */
+    let fhlntSlots = [];
+    if (version === FHLNT) {
+        const r = fhlntOfVerse(/** @type {any} */ (record_with_addr));
+        if (r.kind === 'fallback') return cvt_one([record_with_addr[0], record_with_addr[1], record_with_addr[2], r.text], 'fhlwh', { latest: true });
+        record_with_addr = [record_with_addr[0], record_with_addr[1], record_with_addr[2], r.html];
+        if (r.kind === 'fhlnt') fhlntSlots = r.slots;
+    }
+
     // - 轉成 dtexts。 這樣才會是 inplace 操作
     const dtexts_with_addr = cvt_dtexts_with_addr(record_with_addr);
 
@@ -85,13 +96,19 @@ function cvt_one(record_with_addr, version) {
     // - 新約原文 + 韋式 + 聯式 +，要在 add_sn_text 前後各作一步
     if (version === 'fhlwh') dtexts_with_addr[3] = split_wu_plus(dtexts_with_addr[3]);
 
-    if (['unv', 'kjv', 'rcuv', 'fhlwh', 'bhs', 'lxx', 'gnt6'].indexOf(version) != -1) {
+    if (['unv', 'kjv', 'rcuv', 'fhlwh', 'bhs', 'lxx', 'gnt6', FHLNT].indexOf(version) != -1) {
         add_sn_text(dtexts_with_addr, version);
     }
 
-    // - 新約原文：畫最新版 (UBS6) 的字 + 差異標籤 [u6,w:字][u4,u5:字] (同原文分頁，docs/z261026a)；處理不了的節退回舊的 (韋：)(聯：)
-    //   最新版的字來自 UbsChapter 的整章快取 (呼叫端要先 await ubsChapterAsync)，沒有就是離線的 UBS4
-    if (version === 'fhlwh') {
+    // - 新約原文 fhlnt：哨兵換成差異標籤 [u6,w:字][u4,u5:字] (跟原文分頁的「UBS 差異」設定)
+    if (version === FHLNT) dtexts_with_addr[3] = expandFhlntLabels(dtexts_with_addr[3], fhlntSlots, getUbsView());
+
+    // - 新約原文1993 (fhlwh)：離線 UBS4 + (韋：)(聯：)。
+    //   opt.latest (新約原文 fhlnt 這節退回來的)：畫最新版 (UBS6) 的字 + 差異標籤 (同原文分頁，docs/z261026a)；處理不了的節退回舊的 (韋：)(聯：)
+    //   最新版的字來自 UbsChapter 的整章快取 (呼叫端 prepareCvtAsync 先 await)，沒有就是離線的 UBS4
+    if (version === 'fhlwh' && !opt.latest) {
+        dtexts_with_addr[3] = add_wu_label(dtexts_with_addr[3]);
+    } else if (version === 'fhlwh') {
         const [book, chap, sec] = dtexts_with_addr;
         dtexts_with_addr[3] = composeUbsDTexts(dtexts_with_addr[3], { entry: ubsVerseIfLoaded(book, chap, sec), view: getUbsView(), gnt6Sn: Gnt6Sn_json.s.rowOf(book, chap, sec) })
             ?? add_wu_label(dtexts_with_addr[3]);

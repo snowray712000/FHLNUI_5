@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import zlib from 'node:zlib'
-import { gnt6Words, embedGnt6Sn, wordsKey, u6SnsOf, normWord } from '../index/gnt6Sn.es2023.js'
+import { gnt6Words, embedGnt6Sn, wordsKey, u6SnsOf, normWord, gnt6Units } from '../index/gnt6Sn.es2023.js'
 import { cleanUbs6Html } from '../index/ubs6Text.es2023.js'
 import { composeUbsDTexts } from '../index/ubsDTexts.es2023.js'
 import { split_wu_plus } from '../index/cvt_others_wu_plus.js'
@@ -113,5 +113,55 @@ describe('index/gnt6_sn.json.gz', () => {
     })
     it('SN 是數字 (可帶字尾字母 3608a) 或 -', () => {
         for (const r of jo.data) for (const s of r[4].split(' ')) expect(s).toMatch(/^([1-9]\d*[a-z]?|-)$/)
+    })
+})
+
+describe('差異標籤錨點 marks (docs/z261112a P1)', () => {
+    const jo = JSON.parse(zlib.gunzipSync(fs.readFileSync(new URL('../index/gnt6_sn.json.gz', import.meta.url))).toString('utf8'))
+    // 資料是信望愛的 oxia (U+1F7x)，測試裡的希臘文可能被編輯器存成 tonos：都轉 NFC 再比 (CLAUDE.md「Greek text」)
+    const marksOf = (/** @type {string} */ k) => JSON.parse(JSON.stringify(jo.marks.find((/** @type {any[]} */ r) => r.slice(0, 3).join(':') == k)?.[3] ?? null).normalize('NFC'))
+    const nfc = (/** @type {any} */ x) => JSON.parse(JSON.stringify(x).normalize('NFC'))
+    const wordCount = new Map(jo.data.map((/** @type {any[]} */ r) => [r.slice(0, 3).join(':'), Number(r[3].split('.')[0])]))
+    it('每一處：0 <= from <= to <= 這節 gnt6 字數、處與處不重疊、版本名合法、每節 u6 在第一組', () => {
+        for (const [b, c, s, ms] of jo.marks) {
+            const k = `${b}:${c}:${s}`, n = wordCount.get(k)
+            expect(n, k).toBeGreaterThan(0)
+            let last = 0
+            for (const [from, to, mine, others, bad] of ms) {
+                expect(from, k).toBeGreaterThanOrEqual(last)
+                expect(to, k).toBeGreaterThanOrEqual(from)
+                expect(to, k).toBeLessThanOrEqual(/** @type {number} */ (n))
+                last = to
+                expect(mine.split(',')).toContain('u6')
+                expect(others.length, k).toBeGreaterThan(0)
+                const all = [mine, ...others.map((/** @type {any[]} */ g) => g[0])].flatMap(v => v.split(','))
+                expect(all.sort(), k).toEqual(['u4', 'u5', 'u6', 'w'])
+                expect(bad === undefined || bad === 1).toBe(true)
+            }
+        }
+    })
+    it('對不上的處 (後端資料不一致) 很少', () => {
+        expect(jo.marks.flatMap((/** @type {any[]} */ r) => r[3]).filter((/** @type {any[]} */ m) => m[4] === 1).length).toBeLessThanOrEqual(5)
+    })
+    it('可 1:1：gnt6 的 υἱοῦ τοῦ θεοῦ 上標 [u4,u5:(υἱοῦ θεοῦ)] 與 [w:無]', () => {
+        expect(marksOf('41:1:1')).toEqual(nfc([[5, 8, 'u6', [['u4,u5', '(υἱοῦ θεοῦ)'], ['w', '無']]]]))
+    })
+    it('UBS5 的節後端掉了韋聯標記，韋式仍來自離線資料：雅 2:3', () => {
+        const ms = marksOf('59:2:3')
+        expect(ms.some((/** @type {any[]} */ m) => m[2].split(',').includes('w'))).toBe(true)
+        expect(ms[0][3]).toEqual(nfc([['u4', 'ἐκεῖ ἢ κάθου']]))
+    })
+    it('一般的韋式節也有：路 22:43', () => {
+        expect(marksOf('42:22:43')?.[0][3]).toEqual(nfc([['w', 'ἀπὸ τοῦ']]))
+    })
+    it('gnt6Units：轉成 UbsUnit 形狀，u6 那組的字取自 gnt6', () => {
+        const words = ['Ἀρχὴ', 'τοῦ', 'εὐαγγελίου', 'Ἰησοῦ', 'Χριστοῦ', 'υἱοῦ', 'τοῦ', 'θεοῦ']
+        const [u] = gnt6Units(marksOf('41:1:1'), words)
+        expect(u.from).toBe(5)
+        expect(u.to).toBe(8)
+        expect(u.bad).toBe(false)
+        expect(u.groups[0]).toEqual({ vers: ['u6'], words: ['υἱοῦ', 'τοῦ', 'θεοῦ'], text: 'υἱοῦ τοῦ θεοῦ' })
+        expect(u.groups[2]).toEqual({ vers: ['w'], words: [], text: '無' })
+        expect(gnt6Units(undefined, words)).toEqual([])
     })
 })

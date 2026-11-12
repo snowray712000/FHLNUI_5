@@ -11,13 +11,17 @@
 // - 對不上的字 (UBS4 解析沒收的 ⟦ ⟧ 段落：可 16:8 短結尾、太 17:21…；後端 UBS6 表較舊的地方) 用「字形 → SN」表補：
 //   整本離線新約原文同字形 (先比保留重音的，再比去重音的) 只有一個 SN，或最多的佔 90% 以上
 // - UBS5 / UBS6 的節另外存「qp-nui 最新版 word 切出的字」(ubsTokenInfos(word, 'u', true)) 的 SN，給左欄新約原文最新版的字用
+// - 差異標籤的錨點 (marks，docs/z261112a P1)：每節的韋式 / UBS4 / UBS5 / UBS6 四條 (同左欄 composeUbsDTexts：w、u4 來自離線新約原文的
+//   `+ 韋 + 聯 +`，u5 / u6 來自 qp-nui 的 word，其餘節 = u4) 用 buildUnits 分成一處處差異，再把每一處 (u6 字陣列的範圍) 對到 gnt6 的第幾個字，
+//   給新約原文 (以 gnt6 為底) 畫 `[u6,w:字][u4,u5:字]` 標籤，執行時不必再載入離線新約原文跑對齊
 // - 統計與對不上的字：tools/.cache/gen_gnt6_sn_report.txt
 import fs from 'node:fs'
 import zlib from 'node:zlib'
 import { BibleConstant as B } from '../index/BibleConstant.es2023.js'
 import { cleanUbs6Html } from '../index/ubs6Text.es2023.js'
 import { gnt6Words, normWord, wordsKey } from '../index/gnt6Sn.es2023.js'
-import { ubsTokenInfos } from '../index/ubsDiff.es2023.js'
+import { ubsTokenInfos, ubsTokens } from '../index/ubsDiff.es2023.js'
+import { buildUnits, balanceBrackets } from '../index/ubsUnits.es2023.js'
 
 const DIR_CACHE = new URL('./.cache/', import.meta.url)
 const PATH_QSB = new URL('gnt6_qsb.json', DIR_CACHE)
@@ -51,6 +55,14 @@ const missing = new Map()
 /** @type {string[]} */
 const missingAt = []
 const data = []
+/** @type {[number, number, number, any[]][]} */
+const marks = []
+const cntMk = { verse: 0, unit: 0, exact: 0, near: 0, bad: 0, ins: 0 }
+/** @type {string[]} */
+const badMarks = []
+const rawOf = new Map(fhlwh.data.map(r => [`${r[0]}:${r[1]}:${r[2]}`, r[3]]))
+/** 離線新約原文一節拿掉 SN 標記 (= qp 的 wid=0 word 格式) @param {string} key */
+const raw0Of = key => (rawOf.get(key) ?? '').replace(/<WG\d+[a-z]?>/g, '')
 for (const [book, chap, sec, raw] of gnt6.data) {
     const key = `${book}:${chap}:${sec}`
     const words = gnt6Words(cleanUbs6Html(raw)).map(a => a.w)
@@ -79,6 +91,8 @@ for (const [book, chap, sec, raw] of gnt6.data) {
         row.push(wordsKey(u6), u6Sns.map(a => a ?? '-').join(' '))
     }
     data.push(row)
+    const mk = marksOfVerse(words, raw0Of(key), q, key)
+    if (mk.length) marks.push([book, chap, sec, mk])
 }
 
 const src = {
@@ -86,7 +100,7 @@ const src = {
     ubs: { url: `${URL_QP}?parsing=1`, fetched: qp.fetched },
     fhlwh: fhlwh.src,
 }
-const out = { col: ['book', 'chap', 'sec', 'key', 'sns', 'u6key', 'u6sns'], gen: new Date().toISOString().slice(0, 10), src, data }
+const out = { col: ['book', 'chap', 'sec', 'key', 'sns', 'u6key', 'u6sns'], gen: new Date().toISOString().slice(0, 10), src, data, marksCol: ['book', 'chap', 'sec', 'units: [from, to, u6 那組的版本, [[其他組的版本, 字], …], 1 = gnt6 與 u6 的字對不上?]'], marks }
 fs.writeFileSync(PATH_OUT, zlib.gzipSync(JSON.stringify(out), { level: 9 }))
 
 const pct = n => `${(n / cnt.word * 100).toFixed(2)}%`
@@ -96,15 +110,18 @@ const report = [
     `字 ${cnt.word}：對齊同字 ${pct(cnt.exact)}、對齊拼法接近 ${pct(cnt.near)}、字形表 ${pct(cnt.form)}、沒有 SN ${pct(cnt.none)}`,
     `每個字都有 SN 的節 ${cnt.versesFull} / ${cnt.verse}`,
     `UBS5 / UBS6 的節 ${cnt.u6Verse}，最新版的字 ${cnt.u6Word}，沒有 SN ${cnt.u6None}；後端 SN 跟 UBS4 對不上不採用的節 ${cnt.qpDistrust}`,
+    `差異標籤錨點：${cntMk.verse} 節 ${cntMk.unit} 處 (u6 沒有字的 ${cntMk.ins})：gnt6 的字與 u6 相同 ${cntMk.exact}、拼法接近 ${cntMk.near}、對不上 ${cntMk.bad}`,
     '', '## 後端 (qp-nui parsing) SN 跟 UBS4 對不上、不採用的節 (節 不一樣的字數 字:後端≠UBS4)',
     ...distrusted,
+    '', '## 差異標籤錨點：gnt6 的字跟 u6 對不上的處 (節 gnt6[from,to) gnt6 的字 ≠ u6 的字)',
+    ...badMarks,
     '', '## 沒有 SN 的字 (字 次數)',
     ...[...missing].sort((a, b) => b[1] - a[1]).map(([w, n]) => `${w}\t${n}`),
     '', '## 沒有 SN 的位置',
     ...missingAt,
 ]
 fs.writeFileSync(PATH_REPORT, report.join('\n'))
-console.log(report.slice(0, 5).join('\n'))
+console.log(report.slice(0, 6).join('\n'))
 console.log(`→ ${PATH_OUT.pathname} (${fs.statSync(PATH_OUT).size} bytes)，報告 ${PATH_REPORT.pathname}`)
 
 /**
@@ -156,6 +173,55 @@ function assignSns(words, refs, key) {
         }
         return sn
     })
+}
+
+/**
+ * 一節的差異標籤錨點 (docs/z261112a P1)
+ * @param {string[]} words gnt6 的字 (gnt6Words)
+ * @param {string} raw0 離線新約原文這一節 (沒有 SN 標記，有 `+ 韋 + 聯 +`)
+ * @param {{ ubs: string, word: string } | undefined} q qp-nui 這一節 (UBS5 / UBS6 的節才有)
+ * @param {string} key 報告用
+ * @returns {any[][]} [gnt6 的 from, to, u6 那組的版本 (`u6,w`), 其他組 [版本, 字 (`無` = 沒有字)], 1 = gnt6 的字跟 u6 對不上 (可省略)]
+ */
+function marksOfVerse(words, raw0, q, key) {
+    const w = ubsTokens(raw0, 'w'), u4 = ubsTokens(raw0, 'u')
+    if (u4.length == 0) return []
+    const u6 = q ? ubsTokens(q.word, 'u') : u4
+    const u5 = q?.ubs == 'ubs5' ? u6 : u4
+    if (!q && !/\+/.test(raw0)) return []
+    const units = buildUnits({ w, u4, u5, u6 })
+    if (units.length == 0) return []
+    cntMk.verse++
+    // gnt6 的字 ↔ u6 的字 (同 SN 的對齊：同字優先、拼法接近其次)
+    const ref = balanceBrackets(u6).map(normWord)
+    const a = words.map(normWord)
+    const alt = words.map(x => /\[/.test(x) ? normWord(x.replace(/\[[^\]]*\]/g, '')) : null)
+    /** @type {Map<number, number>} u6 索引 → gnt6 索引 */
+    const toG = new Map([...align(a, ref, alt)].map(([i, j]) => [j, i]))
+    const out = []
+    for (const unit of units) {
+        cntMk.unit++
+        let from = 0, to = words.length
+        for (let r = unit.from - 1; r >= 0; r--) if (toG.has(r)) { from = /** @type {number} */ (toG.get(r)) + 1; break }
+        for (let r = unit.to; r < ref.length; r++) if (toG.has(r)) { to = /** @type {number} */ (toG.get(r)); break }
+        const inner = []
+        for (let r = unit.from; r < unit.to; r++) if (toG.has(r)) inner.push(/** @type {number} */ (toG.get(r)))
+        // 這一處的 u6 字都對到了：就用它們的範圍 (不把前後沒對到的 gnt6 字吞進來)
+        if (unit.to > unit.from && inner.length == unit.to - unit.from) { from = inner[0]; to = inner[inner.length - 1] + 1 }
+        if (to < from) to = from
+        const gw = words.slice(from, to).map(normWord).join(' ')
+        const uw = unit.words.u6.join(' ').split(' ').filter(Boolean).map(normWord).join(' ')
+        if (unit.to == unit.from) cntMk.ins++
+        let bad = 0
+        if (gw === uw) cntMk.exact++
+        else if (gw && uw && isNear(gw.replace(/ /g, ''), uw.replace(/ /g, ''))) cntMk.near++
+        else { cntMk.bad++; bad = 1; badMarks.push(`${key}\tu6[${unit.from},${unit.to}) gnt6[${from},${to}) ${words.slice(from, to).join(' ') || '(無)'} ≠ ${unit.words.u6.join(' ') || '(無)'}`) }
+        const [mine, ...others] = unit.groups
+        const mark = [from, to, mine.vers.join(','), others.map(g => [g.vers.join(','), g.text])]
+        if (bad) mark.push(1) // gnt6 的字跟 u6 不一樣 (後端 qsb gnt6 與 qp-nui 的資料不一致)：u6 那組的版本名不可信
+        out.push(mark)
+    }
+    return out
 }
 
 /** 拼法接近：長度夠的字差 1–2 個字母 (αλλ / αλλα、πασι / πασιν、資料錯字 υυμεισ) */

@@ -39,7 +39,10 @@ export async function lecture_get_data_async() {
 
     const versionPromises = lectureVersions(ps).map(ver => {
         if (ver == "fhlwh") {
-            return get_orig_async(Bible_fhlwh_json.s, "fhlwh", "新約原文", book, chap)
+            // 名稱查 abvphp (前端改名成「新約原文1993」，見 abvphp.renamedVersions、docs/z261112a)
+            return get_orig_async(Bible_fhlwh_json.s, "fhlwh", abvphp.get_cname_from_book("fhlwh", gb == 1) || "新約原文1993", book, chap)
+        } else if (ver == "fhlnt") {
+            return get_fhlnt_async(book, chap, gb)
         } else if (ver == "bhs") {
             return get_orig_async(Bible_bhs_json.s, "bhs", "舊約馬索拉原文", book, chap)
         } else if (ver == "lxx" && book <= 39) {
@@ -167,6 +170,22 @@ async function get_orig_async(json, version, v_name, book, chap) {
         "v_name": v_name
     }
     return joResult
+}
+
+/**
+ * 新約原文 fhlnt (最新版，docs/z261112a)：經文是 qsb.php 的 gnt6 (api/qsb.js 換代碼)，SN 與差異標籤在 cvt_others 嵌。
+ * qsb 取不到 (網路、後端)：整章用新約原文1993 的離線資料 (cvt_others 會逐節退回 1993 的最新版畫法)
+ */
+async function get_fhlnt_async(book, chap, gb) {
+    try {
+        const jo = await get_from_qsb_php_async(book, chap, gb, 'fhlnt')
+        if (jo.status == 'success') return jo
+        throw new Error(jo.status)
+    } catch (e) {
+        console.warn('新約原文 (qsb gnt6) 取不到，改用離線的新約原文1993', e)
+        const jo = await get_orig_async(Bible_fhlwh_json.s, 'fhlnt', abvphp.get_cname_from_book('fhlnt', gb == 1) || '新約原文', book, chap)
+        return jo
+    }
 }
 
 async function get_from_qsb_php_async(book, chap, gb, version){

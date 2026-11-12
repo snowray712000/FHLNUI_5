@@ -1,4 +1,5 @@
 import { BibleConstantHelper } from "./BibleConstantHelper.es2023.js";
+import { qsbVersionOf } from './qsbVersion.es2023.js'
 import { cvtAddrsToRef } from "./cvtAddrsToRef.es2023.js"
 import { isRDLocation } from "./isRDLocation.es2023.js";
 import { linq_group_by, linq_order_by, linq_order_by_descending } from "./linq_es2023.js";
@@ -29,7 +30,7 @@ function get_dict_na_cname() {
 async function get_data_async(translation_name, qstr) {
     const ps = TPPageState.s;
     const gb = `gb=${(ps.gb === 0 ? '0' : '1')}`;
-    const ver = `version=${translation_name}`;
+    const ver = `version=${qsbVersionOf(translation_name)}`; // fhlnt → gnt6 (docs/z261112a)
     const strong = `strong=0`
 
     const book = ps.bookDefault || 45

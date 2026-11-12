@@ -37,7 +37,7 @@ export function add_sn_text(text_jq, bibleVersion) {
 
                 // 要把原本位置的 #text 刪掉，然後加上 2 個 span, text_prev1 是純文字， text_prev2 是 <span class="sn-text" sn=sn n=n>text_prev2</span>
                 // let sn_text2 = `<span class="sn-text" sn=${sn} n=${n}>${text_prev2}&nbsp;</span>`
-                const space_add = -1 == ['fhlwh', 'lxx', 'bhs', 'kjv'].indexOf(bibleVersion) ? '' : ' ';
+                const space_add = -1 == ['fhlwh', 'fhlnt', 'lxx', 'bhs', 'kjv'].indexOf(bibleVersion) ? '' : ' ';
                 let sn_text2 = space_add + `<span class="sn-text" sn=${sn} tp=${tp}>${text_prev2.trim()}</span>`
 
                 // console.log(text_prev2)
@@ -86,7 +86,7 @@ export function add_sn_text(text_jq, bibleVersion) {
 
                 // 要把原本位置的 #text 刪掉，然後加上 2 個 span, text_prev1 是純文字， text_prev2 是 <span class="sn-text" sn=sn n=n>text_prev2</span>
                 // let sn_text2 = `<span class="sn-text" sn=${sn} n=${n}>${text_prev2}&nbsp;</span>`
-                const space_add = -1 == ['fhlwh', 'lxx', 'bhs', 'kjv'].indexOf(bibleVersion) ? '' : ' ';
+                const space_add = -1 == ['fhlwh', 'fhlnt', 'lxx', 'bhs', 'kjv'].indexOf(bibleVersion) ? '' : ' ';
                 let sn_text2 = space_add + `<span class="sn-text" sn=${sn} tp=${tp}>${text_prev2.trim()}</span>`
 
                 // console.log(text_prev2)

@@ -604,7 +604,7 @@ async function renderLectureHtml(that) {
     * @param {string} ver - fhlwh lxx bhs
     */
     function isGreekVersion(ver) {
-        return ['fhlwh', 'lxx'].indexOf(ver) != -1
+        return ['fhlwh', 'fhlnt', 'lxx'].indexOf(ver) != -1
     }
 
 }
@@ -959,7 +959,9 @@ function mouseenter_sn_dialog(e) {
     let book = ps.book_hover
     let chap = ps.chap_hover
     let sec = ps.sec_hover
-    let one = { sn, tp, book, chap, sec }
+    // 哪一欄 (經文區 .lec[ver]、搜尋 / 交互參照的格)：新約原文 (fhlnt)、UBS6 (gnt6) 的字是最新版，即時 SN 先查最新版 (docs/z261112a)
+    let ver = dom.closest('[ver]')?.getAttribute('ver') ?? undefined
+    let one = { sn, tp, book, chap, sec, ver }
 
     ps.xy_hover = { x: e.clientX, y: e.clientY }
 
@@ -980,7 +982,10 @@ function mouseenter_sn_dialog(e) {
      * @returns
      */
     function get_parsing_async(one) {
-        let result_from_cache = ParsingCache.try_get_clone(one)
+        // 最新版 (UBS6) 的欄先查最新版，其餘先查 UBS4；兩種查法回的字序可能不同，快取分開放 (sec 加 L)
+        const isLatestFirst = ['fhlnt', 'gnt6'].includes(one.ver ?? '')
+        const cacheAddr = isLatestFirst ? { ...one, sec: `${one.sec}L` } : one
+        let result_from_cache = ParsingCache.try_get_clone(cacheAddr)
         if (result_from_cache != undefined) {
             let re = result_from_cache
             re.one = one
@@ -993,22 +998,23 @@ function mouseenter_sn_dialog(e) {
             let chap = one.chap
             let sec = one.sec
 
-            // 即時 SN 的 SN 來自 UBS4 (離線新約原文)，所以先查 UBS4，不然後端預設的 UBS6 字序 / 字形可能對不上 (docs/z261026a)
-            // UBS6 (gnt6) 欄、左欄新約原文最新版改過的字，SN 可能是 UBS4 沒有的：UBS4 這節找不到這個 SN 就改查最新版 (docs/z261111a)
+            // 新約原文1993 (fhlwh) 等的 SN 來自 UBS4，所以先查 UBS4，不然後端預設的 UBS6 字序 / 字形可能對不上 (docs/z261026a)；
+            // 新約原文 (fhlnt)、UBS6 (gnt6) 的字是最新版，先查最新版 (docs/z261112a)。第一個查法這節找不到這個 SN 就改查另一個 (docs/z261111a)
             let host = isRDLocation() ? 'https://bible.fhl.net' : ''
             const urlOf = which => `${host}/json/qp.php?engs=${engs}&chap=${chap}&sec=${sec}&gb=0${qpUbsQuery(which)}`
             const hasSn = jo => jo?.status == "success" && (jo.record ?? []).some((r, i) => i > 0 && (String(r.sn ?? '').replace(/^0*/, '') || '0') == one.sn)
             const isNT = one.tp == 'G' && one.book >= 40 && one.book <= 66
 
-            fetchJsonAsync(urlOf('ubs4')).then(jo => isNT && jo?.status == "success" && !hasSn(jo)
-                ? fetchJsonAsync(urlOf('latest')).then(jo2 => hasSn(jo2) ? jo2 : jo, () => jo)
+            const [first, second] = isLatestFirst ? ['latest', 'ubs4'] : ['ubs4', 'latest']
+            fetchJsonAsync(urlOf(first)).then(jo => isNT && jo?.status == "success" && !hasSn(jo)
+                ? fetchJsonAsync(urlOf(second)).then(jo2 => hasSn(jo2) ? jo2 : jo, () => jo)
                 : jo).then(
                 /**
                  * @param {IDParsingResult} a1
                  */
                 a1 => {
                     if (a1.status == "success" && a1.record.length > 0) {
-                        ParsingCache.add(one, a1)
+                        ParsingCache.add(cacheAddr, a1)
 
                         /** @type {IDParsingResult_Realtime} */
                         let json = a1
