@@ -1334,8 +1334,8 @@ body {
    經文區改成 grid 後，舊的 .lecContent.bhs.hebrew (18pt) 與 setFont 加的 .nwh / .greek 都對不到了，原文欄一直跟經文大小，
    所以調希臘文、希伯來文大小時，只有字典、解析、註釋看得到變化，經文區看不到。.lec 的 ver 屬性即譯本代碼 */
 #lecMain .lec[ver="fhlwh"], #lecMain .lec[ver="fhlnt"], #lecMain .lec[ver="lxx"], #lecMain .lec[ver="gnt6"] { font-family: COBSGreekWeb; font-size: var(--fontsize-greek); } /* 字型同 .greek-char (解析、字典) */
-/* UBS6 (gnt6) 的英文小標與交互參照 (出處、; : 數字) 不是希臘文：COBSGreekWeb 的 ; : 與數字是原文內碼的樣子，所以這些用一般字型與一般字大小 (docs/z261026b) */
-#lecMain .lec[ver="gnt6"] .isTitle1, #lecMain .lec[ver="gnt6"] .ref { font-family: LatinQuotes, "Zen Maru Gothic", GenSenRounded, "Hiragino Maru Gothic ProN", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "WenQuanYi Micro Hei", "Microsoft JhengHei", sans-serif; font-size: var(--fontsize); }
+/* UBS6 (gnt6)、新約原文 (fhlnt) 的英文小標與交互參照 (出處、; : 數字) 不是希臘文：COBSGreekWeb 的 ; : 與數字是原文內碼的樣子，所以這些用一般字型與一般字大小 (docs/z261026b) */
+#lecMain .lec[ver="gnt6"] .isTitle1, #lecMain .lec[ver="gnt6"] .ref, #lecMain .lec[ver="fhlnt"] .isTitle1, #lecMain .lec[ver="fhlnt"] .ref { font-family: LatinQuotes, "Zen Maru Gothic", GenSenRounded, "Hiragino Maru Gothic ProN", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "WenQuanYi Micro Hei", "Microsoft JhengHei", sans-serif; font-size: var(--fontsize); }
 #lecMain .lec[ver="bhs"] { font-family: COBSHebrew; font-size: var(--fontsize-hebrew); } /* 字型同 .hebrew-char */
 #fhlLecture .lecContent.bhs.hebrew div{
     /*white-space: nowrap;*/

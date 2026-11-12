@@ -88,7 +88,8 @@ function cvt_one(record_with_addr, version, opt = {}) {
 
     // - UBS6 小標的 (#Mt 3:1-12; Luke 3:1-9|) 是英文書名：顯示跟串珠一樣 (ps.tsk_show_mode)，所以先自己切成 ref，不走 addReference。
     //   要在 add_sn_text 前：gnt6 有 SN 後會走 attach_sn_text，它會把標點切開，`#…|` 就不在同一個 DText 了 (docs/z261111a)
-    if (version === 'gnt6') {
+    //   新約原文 fhlnt 也一樣：UBS6 的書名、小標、出處都顯示 (同 gnt6)
+    if (version === 'gnt6' || version === FHLNT) {
         const ps = TPPageState.s;
         dtexts_with_addr[3] = splitUbsRefs(dtexts_with_addr[3], { isgb: ps.gb == 1, showMode: ps.tsk_show_mode ?? 1 });
     }
@@ -119,7 +120,7 @@ function cvt_one(record_with_addr, version, opt = {}) {
 
     addParentheses(dtexts_with_addr);
     // - gnt6 的小標出處在前面 splitUbsRefs 處理過了，不走 addReference：setRefScriptation 的 VerseRange 解析不了「3:1-9, 15-17」會把 isRef 拿掉
-    if (version !== 'gnt6') addReference(dtexts_with_addr, version);
+    if (version !== 'gnt6' && version !== FHLNT) addReference(dtexts_with_addr, version);
     if (!['rcuv','unv'].includes(version)){
         runAddFoot(dtexts_with_addr, version);
     }

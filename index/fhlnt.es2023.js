@@ -33,14 +33,9 @@ const SENT0 = 0xE000
 const RE_SENT = /[-]/
 const RE_SENT_SPLIT = /([-])/
 
-/** 標題 (書名、英文小標、出處) 整段拿掉：新約原文不顯示 (UBS6 譯本 gnt6 才顯示)，連後面的換行 @param {string} html */
-export function stripHeadings(html) {
-    return String(html ?? '').replace(/<h([1-6])\b[^>]*>[\s\S]*?<\/h\1\s*>\s*/gi, '')
-}
-
 /**
  * 在 gnt6 一節的 HTML 插入 SN 標記與差異哨兵 (純函式)
- * @param {string} html cleanUbs6Html + stripHeadings 之後
+ * @param {string} html cleanUbs6Html 之後 (標題 h1~h6 留著，gnt6Words 不算標題裡的字)
  * @param {import('./gnt6Sn.es2023.js').DGnt6SnRow | undefined} row gnt6_sn 這節
  * @param {import('./gnt6Sn.es2023.js').DGnt6Mark[] | undefined} marks gnt6_sn 這節的錨點 (沒有差異是 undefined)
  * @returns {{ html: string, slots: FhlntSlot[] } | null} 字對不上 (雜湊、SN 個數) 或沒有資料回 null
@@ -145,7 +140,7 @@ function fhlwhTextOf(book, chap, sec) {
 /** 這節沒有字可畫 (空的、「併入上節」的 `a`) @param {string} raw */
 function hasNoWords(raw) {
     const t = String(raw ?? '').trim()
-    return t === 'a' || gnt6Words(stripHeadings(cleanUbs6Html(t))).length == 0
+    return t === 'a' || gnt6Words(cleanUbs6Html(t)).length == 0
 }
 
 /**
@@ -156,7 +151,7 @@ function hasNoWords(raw) {
  */
 export function fhlntOfVerse(rec) {
     const [book, chap, sec, raw] = rec
-    const html = stripHeadings(cleanUbs6Html(raw))
+    const html = cleanUbs6Html(raw)
     if (hasNoWords(raw)) return { kind: 'plain', html } // 這節沒有字、或「併入上節」的 a (VerseGrid 的 isMergedWithPrev 要看到原樣的 a)
     const r = embedFhlnt(html, Gnt6Sn_json.s.rowOf(book, chap, sec), Gnt6Sn_json.s.marksOf(book, chap, sec))
     if (r) return { kind: 'fhlnt', ...r }

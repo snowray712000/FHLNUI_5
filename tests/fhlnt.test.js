@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import zlib from 'node:zlib'
-import { embedFhlnt, expandFhlntLabels, stripHeadings } from '../index/fhlnt.es2023.js'
+import { embedFhlnt, expandFhlntLabels } from '../index/fhlnt.es2023.js'
 import { cleanUbs6Html } from '../index/ubs6Text.es2023.js'
 import { gnt6Words, wordsKey } from '../index/gnt6Sn.es2023.js'
 import { qsbVersionOf } from '../index/qsbVersion.es2023.js'
@@ -15,16 +15,8 @@ const marksOf = (/** @type {string} */ k) => jo.marks.find((/** @type {any[]} */
 const MARK_1_1 = '<h1>ΚΑΤΑ ΜΑΡΚΟΝ</h1>\r\n<h3>The Preaching of John the Baptist</h3>\r\n<h3><i>(#Mt 3:1-12; Luke 3:1-9, 15-17; John 1:19-28|)</i></h3>\r\n'
     + 'Ἀρχὴ τοῦ εὐαγγελίου Ἰησοῦ Χριστοῦ υἱοῦ τοῦ θεοῦ,<br/>'
 
-describe('stripHeadings', () => {
-    it('書名、小標、出處整段與後面的換行拿掉，經文不動', () => {
-        const s = stripHeadings(cleanUbs6Html(MARK_1_1))
-        expect(s.startsWith('Ἀρχὴ ')).toBe(true)
-        expect(s).not.toMatch(/<h\d|Baptist|#Mt/)
-    })
-})
-
 describe('embedFhlnt', () => {
-    const html = stripHeadings(cleanUbs6Html(MARK_1_1))
+    const html = cleanUbs6Html(MARK_1_1)
     it('資料的雜湊跟這段字一樣 (測試前提)', () => {
         expect(wordsKey(gnt6Words(html).map(a => a.w))).toBe(rowOf('41:1:1')[3])
     })
@@ -35,6 +27,12 @@ describe('embedFhlnt', () => {
         expect(r.html).toContain('Χριστοῦ<WG5547> υἱοῦ<WG5207>')
         expect(r.html).toContain('θεοῦ<WG2316>,<br/>')
         expect(r.html.match(/<WG\d+>/g)?.length).toBe(8)
+    })
+    it('標題 (書名、小標、出處) 留著，標題裡的字不算 SN 的字', () => {
+        const r = embedFhlnt(html, rowOf('41:1:1'), marksOf('41:1:1'))
+        expect(r?.html).toContain('<h1>ΚΑΤΑ ΜΑΡΚΟΝ</h1>')
+        expect(r?.html).toContain('The Preaching of John the Baptist')
+        expect(r?.html).not.toMatch(/ΜΑΡΚΟΝ<WG/)
     })
     it('沒有錨點：只嵌 SN', () => {
         const r = embedFhlnt(html, rowOf('41:1:1'), undefined)
@@ -48,7 +46,7 @@ describe('embedFhlnt', () => {
 })
 
 describe('expandFhlntLabels', () => {
-    const html = stripHeadings(cleanUbs6Html(MARK_1_1))
+    const html = cleanUbs6Html(MARK_1_1)
     const { slots } = /** @type {NonNullable<ReturnType<typeof embedFhlnt>>} */ (embedFhlnt(html, rowOf('41:1:1'), marksOf('41:1:1')))
     // attach_sn_text 之後大概的樣子：哨兵黏在字或標點上
     const stream = () => [
