@@ -25,6 +25,6 @@ describe('信望愛資源', () => {
         expect(RESOURCES_HTML).toContain('user=service&amp;bid=0')
     })
     it('renderIntroHtml：段落、粗體、跳脫', () => {
-        expect(renderIntroHtml('a <b>\n\n**什麼時候用**：x')).toBe('<p>a &lt;b&gt;</p><p><b>什麼時候用</b>：x</p>')
+        expect(renderIntroHtml('a <b>\n\n**什麼時候用**：x')).toBe('<p>a &lt;b&gt;</p><p><b class="help-topic">什麼時候用</b>：x</p>') // 主題字紫色 (helpTopic.es2023.js)
     })
 })

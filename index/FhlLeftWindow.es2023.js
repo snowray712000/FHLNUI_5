@@ -15,6 +15,7 @@ import { FhlLecture } from "./FhlLecture.es2023.js";
 import { triggerGoEventWhenPageStateAddressChange } from "./triggerGoEventWhenPageStateAddressChange.es2023.js";
 import { TPPageState } from './TPPageState.es2023.js';
 import { gbText } from './gbText.es2023.js';
+import { bindIntroHelp } from './IntroHelp.es2023.js'
 
 export class FhlLeftWindow {
     static #s = null
@@ -114,6 +115,7 @@ export class FhlLeftWindow {
 
                         return
                         function open() {
+                            bindIntroHelp($('#bible-version-dialog'), 'nt') // 新約原文 / 新約原文1993 / UBS6 晶片裡的 ? (docs/z261112a)
                             Ijnjs.BibieVersionDialog.s.open({
                                 selects: TPPageState.s.version,
                                 offens: TPPageState.s.versionOffens,

@@ -3,6 +3,7 @@ import { ensureMarkdownItAsync, fixLinks } from "./Help.es2023.js";
 import { fetchTextAsync } from "./fetchAsync.es2023.js";
 import { gbText } from "./gbText.es2023.js";
 import { TPPageState } from "./TPPageState.es2023.js";
+import { markHelpTopics } from "./helpTopic.es2023.js";
 
 /** 說明 md (docs/*.md)，build 時由 vite.config.js 的 LEGACY_COPY 複製到 dist/ */
 const SAME_HELP_URL = 'docs/同源字說明.md'
@@ -12,6 +13,7 @@ const LEIT_HELP_URL = 'docs/本章特色說明.md'
 const AF_HELP_URL = 'docs/使徒教父說明.md'
 const APO_HELP_URL = 'docs/次經說明.md'
 const UBS_HELP_URL = 'docs/UBS版本差異說明.md'
+const NT_HELP_URL = 'docs/新約原文說明.md'
 
 /** @type {DialogHtml | null} */
 let helpDlg = null
@@ -31,7 +33,7 @@ export const SAME_TITLE_HTML = `<span class="item-title">同源字${helpButtonHt
 /**
  * 在 root 內按 .intro-help 開說明 (同時只開一個)
  * @param {JQuery<HTMLElement>} root
- * @param {'same'|'sn'|'search'|'leit'|'af'|'apo'|'ubs'} [kind] 按鈕上有 data-help 的以按鈕為準 (一個容器裡有好幾種說明時)
+ * @param {'same'|'sn'|'search'|'leit'|'af'|'apo'|'ubs'|'nt'} [kind] 按鈕上有 data-help 的以按鈕為準 (一個容器裡有好幾種說明時)
  */
 export function bindIntroHelp(root, kind = 'same') {
     root.off('click.introHelp').on('click.introHelp', '.intro-help', e => {
@@ -44,6 +46,7 @@ export function bindIntroHelp(root, kind = 'same') {
 const HELPS = {
     same: [SAME_HELP_URL, '同源字'], sn: [SN_HELP_URL, '原文SN'], search: [SEARCH_HELP_URL, '搜尋'],
     leit: [LEIT_HELP_URL, '本章特色', true], af: [AF_HELP_URL, '使徒教父', true], apo: [APO_HELP_URL, '次經', true], ubs: [UBS_HELP_URL, 'UBS 版本差異', true],
+    nt: [NT_HELP_URL, '新約原文', true], // 譯本選擇裡新約原文、新約原文1993、UBS6 按鈕上的 ? 共用 (docs/z261112a)
 }
 export const bindSameHelp = dlg => bindIntroHelp(dlg, 'same')
 
@@ -57,7 +60,7 @@ async function showIntroHelpAsync(btn, url, title, isWide = false) {
     try {
         if (!texts.has(url)) texts.set(url, fetchTextAsync(url).catch(e => { texts.delete(url); throw e }))
         const [md, text] = await Promise.all([ensureMarkdownItAsync(), texts.get(url)])
-        body = foldSections(fixLinks(md.render(text.replace(/^<!--[\s\S]*?-->/, '')), url))
+        body = markHelpTopics(foldSections(fixLinks(md.render(text.replace(/^<!--[\s\S]*?-->/, '')), url)))
     } catch (ex) {
         console.error(ex)
         body = `<div>${t('說明載入失敗，請稍後再試。')} (${ex.message})</div>`

@@ -218,6 +218,18 @@
       })
       refreshPinsOfList()
     }
+    /**
+     * 有說明的譯本，晶片裡補一個紫色 ? (在 📌 前面)。點了開說明 (IntroHelp 綁在 #bible-version-dialog，FhlLeftWindow 開對話框時綁)；
+     * .book-item 的 click 會略過點在 ? 上的 (不會連帶選取)。.text() 換名稱會洗掉，所以跟 📌 一起補 (docs/z261112a)
+     */
+    var HELPS = { fhlnt: 'nt', fhlwh: 'nt', gnt6: 'nt' } // 譯本 → IntroHelp 的說明種類；三個新約原文共用一份
+    function addHelp(s$) {
+      var kind = HELPS[s$.data('data').na]
+      if (kind == null || s$.children('.intro-help').length) { return }
+      var h$ = $('<span>', { class: 'intro-help', text: '?', title: '這個譯本是什麼？', 'data-help': kind })
+      var pin$ = s$.children('.vpin')
+      if (pin$.length) { h$.insertBefore(pin$) } else { h$.appendTo(s$) }
+    }
     /** 下方可選的譯本：每個晶片補 📌，釘住的排到各分組最前面 (其餘維持原順序 data-ord) */
     function refreshPinsOfList() {
       vers$.children('.group').each(function () {
@@ -231,6 +243,7 @@
           if (p$.length == 0) { p$ = $('<i>', { class: 'vpin', text: '📌', title: '釘住 / 拔掉' }).appendTo(s$) }
           p$.toggleClass('active', on)
           s$.toggleClass('pinned', on)
+          addHelp(s$)
         })
         var sorted = items.toArray().sort((a, b) =>
           ($(b).hasClass('pinned') - $(a).hasClass('pinned')) || (a.getAttribute('data-ord') - b.getAttribute('data-ord')))
@@ -528,7 +541,8 @@
 
       // 任何一版本 vers 中的 .book-item
       vers$.on({
-        click: function () {
+        click: function (e) {
+          if ($(e.target).closest('.intro-help').length) { return } // 晶片裡的 ? 開說明，不選取 (事件照常冒泡到 IntroHelp)
           var this$ = $(this)
           this$.toggleClass('active')
 

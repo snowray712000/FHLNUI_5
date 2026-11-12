@@ -7,6 +7,7 @@
  * - 各連結是什麼、和本工具哪個功能重疊，見 docs/z260930c(信望愛資源-各連結說明與首頁比對).md
  */
 import { fetchTextAsync } from './fetchAsync.es2023.js'
+import { markHelpTopics } from './helpTopic.es2023.js'
 
 /** build 時由 vite.config.js 的 LEGACY_COPY 複製到 dist/ */
 const RESOURCES_HELP_URL = 'docs/信望愛資源說明.md'
@@ -177,8 +178,8 @@ export function ensureResourceHelpAsync(panel) {
  */
 export function renderIntroHtml(md) {
     const esc = (/** @type {string} */ x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    return md.split(/\n\s*\n/).map(p => p.trim()).filter(p => p)
-        .map(p => `<p>${esc(p).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>')}</p>`).join('')
+    return markHelpTopics(md.split(/\n\s*\n/).map(p => p.trim()).filter(p => p)
+        .map(p => `<p>${esc(p).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>')}</p>`).join('')) // 主題字紫色 (同 IntroHelp)
 }
 
 /**
