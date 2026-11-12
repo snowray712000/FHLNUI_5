@@ -250,9 +250,9 @@ function generate_parsing_top_div(jsonObj,ps){
                 if (ii % 3 == 0){
                     $('<span></span>').text(wd[ii]).appendTo(div1)
                 } else if (ii % 3 == 1){
-                    $('<span></span>').text(`(韋： ${wd[ii]})`).attr('style', 'background-color: var(--wh-bg)').appendTo(div1)
+                    $('<span></span>').text(`[w: ${wd[ii]}]`).attr('style', 'background-color: var(--wh-bg)').appendTo(div1)
                 } else if (ii % 3 == 2){
-                    $('<span></span>').text(`(聯： ${wd[ii]})`).attr('style', 'background-color: var(--ubs-bg)').appendTo(div1)
+                    $('<span></span>').text(`[u4: ${wd[ii]}]`).attr('style', 'background-color: var(--ubs-bg)').appendTo(div1)
                 }
             }
             return div1

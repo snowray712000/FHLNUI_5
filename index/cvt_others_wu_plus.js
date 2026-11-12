@@ -5,10 +5,10 @@
 // ### 新約原文 fhlwh 的 韋式、聯式 異文
 // - 資料形如 `τὸν + Ἀχάς<WG881> + Ἀχάζ<WG881> +` (太1:9)，3 個 + 一組，第1、2個 + 之間是韋式，第2、3個之間是聯式
 // - 某一邊可能是空的，例 太3:2 `+ + (καὶ<WG2532>) +`、太6:8 `+ (ὁ θεὸς) + +`，空的那邊就不顯示 (同 parsing)
-// - 呈現：整段一個標籤 (韋：τὰ παραπτώματα αὐτῶν) (聯：…)，並上色 .greek_w .greek_u (舊版是逐字 (韋：τὰ) (韋：παραπτώματα)…)
+// - 呈現：整段一個標籤 [w:τὰ παραπτώματα αὐτῶν][u4:…]，灰色小標籤同新約原文 (ubs-bk)，空的一邊寫 [w:無] / [u4:無] (舊版是逐字 (韋：τὰ) (韋：παραπτώματα)…)
 // - 資料本身的 ( ) 保留：那是 WH 印刷版的 [ ] (編者認為可疑；(( )) 是 [[ ]]，例 路22:43、約7:53)，不是抄本原有，
 //   但是編者的意見，不是轉換 bug。例 太1:18 `+ (Ἰησοῦ) + Ἰησοῦ +`，拿掉就看不出韋式、聯式差在哪
-// - 分 2 步，因為中間要讓 attach_sn_text 綁 sn-text；若先加上 (韋： 標籤，會干擾它
+// - 分 2 步，因為中間要讓 attach_sn_text 綁 sn-text；若先加上 [w: 標籤，會干擾它
 
 /**
  * @param {DText} dt
@@ -74,17 +74,24 @@ export function split_wu_plus(dtexts) {
     return re.filter((dt, i) => !(is_plain(dt) && dt.w.trim() == '' && re[i + 1] != null && is_plain(re[i + 1]) && /^[,.·;:]/.test(re[i + 1].w)))
 }
 
+/** @param {string} text @returns {DText} 灰色標籤的括號 / 版本名，同 ubsDTexts 的 bk (這裡不 import 它，免得循環) */
+const bkDt = text => ({ w: text, ubs: { kind: 'bk', text } })
+/** @param {string} text @param {'click' | 'inline'} how @returns {DText} 其他版本的一組 `[w:字]` (同 ubsDTexts 的 groupDt) */
+const groupDt = (text, how) => ({ w: `[w:${text}]`, ubs: { kind: 'g', vers: ['w'], text, how } })
+
 /**
  * ### 第2步：在 attach_sn_text 之後呼叫
- * - 連續、同 wu 的 DText 視為一段 (一組 + + + 中的韋式或聯式)，前後加上 (韋： 與 )
- * - 段落頭尾的空白放在標籤外，也不上色
- * - 換行會斷開 (標籤各自成對)
+ * - 連續、同 wu 的 DText 視為一段 (一組 + + + 中的韋式或聯式)；段落頭尾的空白放在標籤外，換行會斷開
+ * - 呈現同新約原文：UBS4 (聯式) 是這個版本的字 `[u4:字]`，韋式是其他版本 `[w:字]` (依全域設定：點擊展開 / 直接載入)；
+ *   某一邊是空的寫「無」。全域設定「不顯示差異」或不含韋式時，只留 UBS4 的字，不加任何標籤
  * @param {DText[]} dtexts
+ * @param {{ scope: 'off' | 'all' | 'w' | 'u', how: 'click' | 'inline' }} [view]
  * @returns {DText[]}
  */
-export function add_wu_label(dtexts) {
+export function add_wu_label(dtexts, view = { scope: 'all', how: 'inline' }) {
     if (!dtexts.some(a1 => a1.wu != null)) return dtexts
 
+    const showW = view.scope == 'all' || view.scope == 'w'
     const isBreak = (/** @type {DText} */ dt) => dt.wu == null || dt.isBr == 1
     const isSpace = (/** @type {DText} */ dt) => is_plain(dt) && dt.w.trim() == ''
     /** @param {DText} dt */
@@ -92,9 +99,17 @@ export function add_wu_label(dtexts) {
 
     /** @type {DText[]} */
     const re = []
+    /** 剛處理完、等著接在聯式後面的韋式那段 (純文字)；undefined = 沒有 @type {string | undefined} */
+    let pendW
+    /** 聯式是空的：自己收尾 */
+    const flushW = () => {
+        if (pendW !== undefined && showW) re.push(bkDt('[u4:無]'), groupDt(pendW, view.how))
+        pendW = undefined
+    }
     for (let i = 0; i < dtexts.length; i++) {
         const dt = dtexts[i]
         if (isBreak(dt)) {
+            flushW()
             re.push(dt)
             continue
         }
@@ -107,24 +122,34 @@ export function add_wu_label(dtexts) {
         let a = i, b = j
         while (a <= b && isSpace(dtexts[a])) a++
         while (b >= a && isSpace(dtexts[b])) b--
-        re.push(...dtexts.slice(i, a).map(unWu))
-        if (a <= b) {
-            const mid = dtexts.slice(a, b + 1).map(a1 => structuredClone(a1))
-            // sn-text 頭尾可能帶空白，例 " Ἀχάς"，空白也放在標籤外
-            const head = mid[0].w?.match(/^\s+/)?.[0]
-            if (head != null) {
-                re.push({ w: head })
-                mid[0].w = mid[0].w.slice(head.length)
+        const mid = dtexts.slice(a, b + 1).map(a1 => structuredClone(a1))
+        if (wu == 'w') {
+            flushW()
+            if (mid.length && showW) {
+                re.push(...dtexts.slice(i, a).map(unWu))
+                pendW = mid.filter(a1 => a1.tp2 == null && a1.sn == null).map(a1 => a1.w ?? '').join('').trim() // 韋式只留純文字
             }
-            const last = mid[mid.length - 1]
-            const tail = last.w?.match(/\s+$/)?.[0]
-            if (tail != null) last.w = last.w.slice(0, -tail.length)
+        } else {
+            const paired = pendW !== undefined
+            if (!mid.length) flushW()
+            else {
+                // sn-text 頭尾可能帶空白，例 " Ἀχάς"，空白也放在標籤外
+                const head = mid[0].w?.match(/^\s+/)?.[0]
+                if (head != null) mid[0].w = mid[0].w.slice(head.length)
+                const last = mid[mid.length - 1]
+                const tail = last.w?.match(/\s+$/)?.[0]
+                if (tail != null) last.w = last.w.slice(0, -tail.length)
+                if (!paired) re.push(...dtexts.slice(i, a).map(unWu), ...(head != null ? [{ w: head }] : []))
 
-            re.push({ w: wu == 'w' ? '(韋：' : '(聯：', wu }, ...mid, { w: ')', wu })
-            if (tail != null) re.push({ w: tail })
+                if (showW) re.push(bkDt('[u4:'), ...mid.map(unWu), bkDt(']'), groupDt(pendW ?? '無', view.how))
+                else re.push(...mid.map(unWu))
+                pendW = undefined
+                if (tail != null) re.push({ w: tail })
+            }
         }
         re.push(...dtexts.slice(b + 1, j + 1).map(unWu))
         i = j
     }
+    flushW()
     return re
 }

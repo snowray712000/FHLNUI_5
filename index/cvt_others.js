@@ -103,15 +103,15 @@ function cvt_one(record_with_addr, version, opt = {}) {
     // - 新約原文 fhlnt：哨兵換成差異標籤 [u6,w:字][u4,u5:字] (跟原文分頁的「UBS 差異」設定)
     if (version === FHLNT) dtexts_with_addr[3] = expandFhlntLabels(dtexts_with_addr[3], fhlntSlots, getUbsView());
 
-    // - 新約原文1993 (fhlwh)：離線 UBS4 + (韋：)(聯：)。
-    //   opt.latest (新約原文 fhlnt 這節退回來的)：畫最新版 (UBS6) 的字 + 差異標籤 (同原文分頁，docs/z261026a)；處理不了的節退回舊的 (韋：)(聯：)
+    // - 新約原文1993 (fhlwh)：離線 UBS4 + [w:][u4:]。
+    //   opt.latest (新約原文 fhlnt 這節退回來的)：畫最新版 (UBS6) 的字 + 差異標籤 (同原文分頁，docs/z261026a)；處理不了的節退回舊的 [w:][u4:]
     //   最新版的字來自 UbsChapter 的整章快取 (呼叫端 prepareCvtAsync 先 await)，沒有就是離線的 UBS4
     if (version === 'fhlwh' && !opt.latest) {
-        dtexts_with_addr[3] = add_wu_label(dtexts_with_addr[3]);
+        dtexts_with_addr[3] = add_wu_label(dtexts_with_addr[3], getUbsView());
     } else if (version === 'fhlwh') {
         const [book, chap, sec] = dtexts_with_addr;
         dtexts_with_addr[3] = composeUbsDTexts(dtexts_with_addr[3], { entry: ubsVerseIfLoaded(book, chap, sec), view: getUbsView(), gnt6Sn: Gnt6Sn_json.s.rowOf(book, chap, sec) })
-            ?? add_wu_label(dtexts_with_addr[3]);
+            ?? add_wu_label(dtexts_with_addr[3], getUbsView());
     }
 
     // - 七十士譯本的 SN 顯示 <G2250>：它在舊約，並排的和合本、馬索拉原文是希伯來文 SN，只有數字會誤會是同一個字
