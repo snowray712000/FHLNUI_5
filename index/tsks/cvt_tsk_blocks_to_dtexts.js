@@ -46,6 +46,11 @@ function normalize_ref_description(raw, address, opts) {
     const prependBookAbbr = opts?.prependBookAbbr !== false;
     if (!prependBookAbbr) return normalizedBody;
 
+    // 第一段已經有書卷名 (含字母，例如 `Mt 21:2,3`、`1Co 3:2`) 就不要再補本書縮寫，
+    // 否則可 11:2 的 `# Mt 21:2,3; Lu 19:30,31|` 會變成 `Mr Mt 21:2,3; ...`，點了找不到
+    const firstSeg = normalizedBody.split(";")[0].trim();
+    if (/[A-Za-z]/.test(firstSeg)) return normalizedBody;
+
     const book = Array.isArray(address) ? Number(address[0]) : NaN;
     const abbr = Number.isFinite(book)
         ? BibleConstant.ENGLISH_BOOK_SHORT_ABBREVIATIONS?.[book-1]
