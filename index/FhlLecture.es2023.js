@@ -115,6 +115,16 @@ export class FhlLecture {
             click: e => { when_click_on_lec(e, $lecMain) },
             mouseenter: when_mouseenter_on_lec
         }, '.lec');
+        // 點到格子 (.paragraph) 的空白處也算點到某一節：
+        // 格子裡只有一節 (分節模式) 就是那一節；
+        // 一格多節 (分段模式) 取離點擊位置最近的那一節 (看每節每一行的方框)
+        $lecMain.on('click', '.paragraph', e => {
+            if (e.target.closest('.lec')) return // 點到字，上面的 .lec handler 已處理
+            const sel = window.getSelection()
+            if (sel && !sel.isCollapsed && e.currentTarget.contains(sel.anchorNode)) return // 正在拖曳選取
+            const lec = nearestLec(e.currentTarget, e.clientX, e.clientY)
+            if (lec) when_click_on_lec({ currentTarget: lec }, $lecMain)
+        });
 
 
 
@@ -719,6 +729,25 @@ function when_scroll(e) {
 function show_dialog_pick_bible_version() {
     // 與 ios 版，統一操作模式
     $('#versionSelect2').trigger('click') // 左側欄的「聖經譯本選擇」，左側欄隱藏時也可以
+}
+/**
+ * 格子裡離 (x, y) 最近的那一節 .lec
+ * @param {HTMLElement} paragraph
+ * @returns {HTMLElement|undefined}
+ */
+function nearestLec(paragraph, x, y) {
+    const lecs = [...paragraph.querySelectorAll('.lec[sec]:not(.copyright)')]
+    if (lecs.length <= 1) return lecs[0]
+    let best = null, bestD = Infinity
+    for (const lec of lecs) {
+        for (const r of lec.getClientRects()) {
+            const dx = Math.max(r.left - x, 0, x - r.right)
+            const dy = Math.max(r.top - y, 0, y - r.bottom)
+            const d = dy * 1000 + dx // 先比上下 (同一行優先)，再比左右
+            if (d < bestD) { bestD = d; best = lec }
+        }
+    }
+    return best
 }
 /**
  * 深黃色，目前選取章節，供 info 使用
