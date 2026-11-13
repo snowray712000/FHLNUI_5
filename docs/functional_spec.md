@@ -144,7 +144,7 @@ Strong Number 標記格式：
 | `fhlInfoOb` | 典藏 | 聖經照片典藏 |
 | `fhlInfoAudio` | 有聲 | 有聲聖經 MP3 |
 | `fhlInfoMap` | 地圖 | 章節地點地圖（整合 OpenStreetMap/Leaflet） |
-| `fhlSnBranch` | 樹狀圖 | SN 樹狀圖（**僅羅馬書顯示**） |
+| `fhlSnBranch` | 樹狀圖 | SN 樹狀圖（**僅羅馬書、提摩太後書、提多書、彼得後書顯示**） |
 | `fhlAi` | AI | AI 功能 |
 
 #### 3.2.1 原文 Parsing（fhlInfoParsing）

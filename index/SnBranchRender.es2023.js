@@ -1,5 +1,11 @@
 import { isRDLocation } from './isRDLocation.es2023.js'
 
+/** 有句型圖解 (樹狀圖 PDF，`/tree/{書}/{書}_{章3位}.pdf` 中文、`…e.pdf` 英文) 的書卷。
+ * 早期只有羅馬書，2026-07 信望愛加了提摩太後書、提多書、彼得後書 (每章都有)。 */
+export const SN_BRANCH_BOOKS = new Set([45, 55, 56, 61])
+/** @param {number} book */
+export const hasSnBranch = book => SN_BRANCH_BOOKS.has(book)
+
 export class SnBranchRender {
     static #s = null
     /** @returns {SnBranchRender} */
@@ -11,7 +17,7 @@ export class SnBranchRender {
     }
 
     constructor() {
-        this.book = 45; // 目前不會被變動
+        this.book = 0;
         this.chap = 0;
         this.isTitleChangeBack = false;
 
@@ -24,10 +30,11 @@ export class SnBranchRender {
 
     render(ps) {
         const dom2 = document.getElementById("fhlInfoContent");
-        if (ps.bookIndex !== 45) {
+        if (!hasSnBranch(ps.bookIndex)) {
             if (dom2) {
                 dom2.innerHTML = "<p>尚未取得版權</p>";
             }
+            this.book = 0; // 切回有圖解的書卷時要重畫
             return;
         }
         if (this.chap === ps.chap && this.book === ps.bookIndex && this.isTitleChangeBack === false) {
@@ -40,13 +47,12 @@ export class SnBranchRender {
             this.chap = ps.chap;
             this.isTitleChangeBack = false;
 
-            const generateUrlSnTree = (chap) => {
-                // 目前只購買了羅馬書，45，其它都沒有
+            const generateUrlSnTree = (book, chap) => {
                 const chapStr = chap.toString().padStart(3, '0'); // 例如：016
                 const baseUrl = isRDLocation() ? 'https://bible.fhl.net' : '';
                 return [
-                    `${baseUrl}/tree/45/45_${chapStr}.pdf`,
-                    `${baseUrl}/tree/45/45_${chapStr}e.pdf`
+                    `${baseUrl}/tree/${book}/${book}_${chapStr}.pdf`,
+                    `${baseUrl}/tree/${book}/${book}_${chapStr}e.pdf`
                 ];
             };
 
@@ -57,7 +63,7 @@ export class SnBranchRender {
 </object>`;
             };
 
-            const urls = generateUrlSnTree(this.chap);
+            const urls = generateUrlSnTree(this.book, this.chap);
             dom2.innerHTML = generatePdfHtml(urls[0]) + generatePdfHtml(urls[1]);
         }
     }

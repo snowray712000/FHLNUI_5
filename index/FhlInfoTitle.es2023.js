@@ -1,5 +1,6 @@
 import { triggerGoEventWhenPageStateAddressChange, triggerInfoTitleChanged } from './triggerGoEventWhenPageStateAddressChange.es2023.js'
 import { TPPageState } from './TPPageState.es2023.js';
+import { hasSnBranch } from './SnBranchRender.es2023.js';
 export class FhlInfoTitle {
     static #s = null
     /** @returns {FhlInfoTitle} */
@@ -124,17 +125,17 @@ export class FhlInfoTitle {
             }
         })
 
-        // 樹狀圖，只有在羅馬書才會出現title        
+        // 樹狀圖 (句型圖解)，只有在有圖解的書卷 (SN_BRANCH_BOOKS) 才會出現title
         $(document).on('go', function (event, addr) {
             const ps = TPPageState.s
             
             // assert ps.titleIdold != ps.titleId
             if (ps.titleId == "fhlSnBranch") {
-                if (addr.book != 45) { // 若目前是 樹狀圖，但變成不是時，會隱藏，但要自動切換掉
+                if (!hasSnBranch(addr.book)) { // 若目前是 樹狀圖，但變成不是時，會隱藏，但要自動切換掉
                     $('#' + ps.titleIdold).trigger('click')
                 }
             } else {
-                $('#fhlSnBranch').css('display', addr.book == 45 ? '' : 'none');                
+                $('#fhlSnBranch').css('display', hasSnBranch(addr.book) ? '' : 'none');                
             }
         });
     }
