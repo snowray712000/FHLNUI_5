@@ -2936,3 +2936,46 @@ body.lec-col-resizing, body.lec-col-resizing * {
 .ubs-dlg .ubs-eq { color: var(--fg-subtle); cursor: help; }
 .ubs-dlg .ubs-tbl tbody tr[hidden] { display: none; }
 .ubs-dlg .ubs-note-foot { flex: none; margin-top: 0.4em; color: var(--fg-muted); font-size: 0.9em; }
+
+/* 長按 ← → 跳出的歷史清單 (index/ViewHistoryPopup.es2023.js)；每一項 = 左側歷史記錄的一個 li */
+.vh-pop {
+    position: fixed;
+    z-index: 2000;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 4px 0;
+    min-width: 8em;
+    border-radius: 10px;
+    background: var(--popup-bg);
+    border: 1px solid var(--line);
+    box-shadow: 0 2px 8px var(--shadow);
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: pan-y;
+}
+.vh-pop-item {
+    display: flex;
+    align-items: stretch;
+    min-height: var(--touch-min, 0px);
+    color: var(--fg);
+    font-size: calc(11pt * var(--ui-k, 1));
+}
+.vh-pop-item:hover { color: var(--accent-fg); background: var(--accent-bg); }
+.vh-pop-item.current { font-weight: 700; color: var(--accent-fg); }
+.vh-pop-go, .vh-pop-pin {
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.vh-pop-go { flex: 1; padding: 4px 8px 4px 14px; text-align: left; white-space: nowrap; }
+/* 📌：同左側清單的 .vh-pin。沒釘 = 淡淡的 (滑過浮出)，釘住 = 恆亮；觸控裝置恆淡顯、按鈕加寬 */
+.vh-pop-pin { padding: 0 12px 0 6px; font-size: 0.85em; opacity: 0.25; filter: grayscale(1); }
+.vh-pop-item:hover .vh-pop-pin { opacity: 0.5; }
+.vh-pop-pin:hover, .vh-pop-item.pinned .vh-pop-pin { opacity: 1; filter: none; }
+@media (pointer: coarse) {
+    .vh-pop-pin { padding: 0 14px 0 10px; opacity: 0.4; }
+    .vh-pop-item.pinned .vh-pop-pin { opacity: 1; }
+}

@@ -42,6 +42,7 @@ import { SearchTool } from './SearchTool.es2023.js'
 import { normalizeActiveAddr, highlightActiveRefs } from './highlightActiveRefs.es2023.js'
 import { SAME_TITLE_HTML, bindSameHelp } from './IntroHelp.es2023.js'
 import { qpUbsQuery } from './UbsVersion.es2023.js'
+import { bindViewHistoryLongPress } from './ViewHistoryPopup.es2023.js'
 
 /*
 並排 (mode 1/3)：CSS Grid，列高由 grid 對齊 (docs/z260930d)
@@ -625,6 +626,7 @@ function goBackgoNext_setupEvents() {
     // 向後巡覽 / 向前巡覽
     const $lecture = $('#fhlLecture');
     const $vhb = $('#viewHistoryButton');
+    bindViewHistoryLongPress($vhb[0]); // 長按 ← → 跳出歷史清單，不用開左側
     $vhb.on({
         click: function (e) {
             $lecture.trigger('bclick');// fhlLecture
