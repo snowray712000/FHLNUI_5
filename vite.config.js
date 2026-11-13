@@ -108,6 +108,7 @@ const LEGACY_COPY = [
   'docs/同源字說明.md', // 即時 SN 視窗「同源字 ?」讀這份 (IntroHelp.es2023.js)
   'docs/UBS版本差異說明.md', // 原文分頁「UBS 差異 ?」讀這份 (IntroHelp.es2023.js 的 'ubs')
   'docs/新約原文說明.md', // 譯本選擇裡新約原文 / 新約原文1993 / UBS6 按鈕上的「?」讀這份 (IntroHelp.es2023.js 的 'nt')
+  'docs/和合本說明.md', // 譯本選擇裡 FHL和合本 / 和合本2010 / 官話、文理、深文理、淺文理和合本 按鈕上的「?」讀這份 (IntroHelp.es2023.js 的 'cuv')
   'docs/SN說明.md', // 設定「原文SN ?」讀這份 (IntroHelp.es2023.js)
   'docs/搜尋說明.md', // 搜尋框旁「?」讀這份 (IntroHelp.es2023.js)
   'docs/次經說明.md', // 讀次經時書名旁、選書面板「次經」欄旁的「?」讀這份 (IntroHelp.es2023.js)

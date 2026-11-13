@@ -29,7 +29,13 @@
             { na: 'tcv2019', yr: 2019, cds: ['yrnow', 'pr', 'officer'] },
             { na: 'cccbst', yr: 2015, cds: ['yrnow', 'pr', 'officer'] },
             { na: 'cnet', yr: 2011, cds: ['yrnow', 'pr', 'study'] },
+            // 和合本一家 (? 說明見 docs/和合本說明.md)，放在一起，依首次出版全書的年代新到舊 (docs/z261113d)；cds 篩選分類不動
             { na: 'rcuv', yr: 2010, cds: ['yrnow', 'pr', 'officer'] },
+            { na: 'unv', yr: 1911, cds: ['pr', 'yr1919', 'officer'] },
+            { na: 'cumv', yr: 1919, cds: ['pr', 'yr1960', 'officer'] },
+            { na: 'cuwv', yr: 1907, cds: ['pr', 'yr1919', 'ccht'] },
+            { na: 'wlunv', yr: 1906, cds: ['pr', 'yr1960', 'ccht'] },
+            { na: 'cuwve', yr: 1906, cds: ['pr', 'yr1919', 'ccht'] },
             { na: 'csb', yr: 2008, cds: ['yrnow', 'pr', 'officer'] },
             { na: 'recover', yr: 2003, cds: ['yrnow', 'pr', 'officer'] },
             { na: 'tcv95', yr: 1995, cds: ['yrnow', 'pr', 'officer'] },
@@ -38,12 +44,7 @@
             { na: 'lcc', yr: 1970, cds: ['yrnow', 'pr', 'officer', 'officer'] },
             { na: 'ofm', yr: 1968, cds: ['yrnow', 'cc', 'officer'] },
             { na: 'cwang', yr: 1933, cds: ['pr', 'yr1960', 'officer'] },
-            { na: 'cumv', yr: 1919, cds: ['pr', 'yr1960', 'officer'] },
-            { na: 'unv', yr: 1911, cds: ['pr', 'yr1919', 'officer'] },
             { na: 'orthdox', yr: 1910, cds: ['ro', 'yr1919', 'ccht'], cna2: '東正教譯本新約與詩篇' },
-            { na: 'cuwv', yr: 1907, cds: ['pr', 'yr1919', 'ccht'] },
-            { na: 'wlunv', yr: 1906, cds: ['pr', 'yr1960', 'ccht'] },
-            { na: 'cuwve', yr: 1906, cds: ['pr', 'yr1919', 'ccht'] },
             { na: 'ssewb', yr: 1902, cds: ['pr', 'yr1919', 'ccht'] },
             { na: 'pmb', yr: 1878, cds: ['pr', 'yr1919', 'officer'] },
             { na: 'deanwb', yr: 1870, cds: ['pr', 'yr1919', 'ccht'] },
@@ -222,7 +223,7 @@
      * 有說明的譯本，晶片裡補一個紫色 ? (在 📌 前面)。點了開說明 (IntroHelp 綁在 #bible-version-dialog，FhlLeftWindow 開對話框時綁)；
      * .book-item 的 click 會略過點在 ? 上的 (不會連帶選取)。.text() 換名稱會洗掉，所以跟 📌 一起補 (docs/z261112a)
      */
-    var HELPS = { fhlnt: 'nt', fhlwh: 'nt', gnt6: 'nt' } // 譯本 → IntroHelp 的說明種類；三個新約原文共用一份
+    var HELPS = { fhlnt: 'nt', fhlwh: 'nt', gnt6: 'nt', rcuv: 'cuv', unv: 'cuv', cumv: 'cuv', cuwv: 'cuv', wlunv: 'cuv', cuwve: 'cuv', cnet: 'cuv' } // 譯本 → IntroHelp 的說明種類；三個新約原文共用一份、和合本一家六個 + NET聖經中譯本 (經文以和合本為底) 共用一份
     function addHelp(s$) {
       var kind = HELPS[s$.data('data').na]
       if (kind == null || s$.children('.intro-help').length) { return }

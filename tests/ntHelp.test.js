@@ -32,7 +32,7 @@ describe('接線', () => {
     })
     it('譯本選擇的三個晶片開 nt；? 不會連帶選取；開對話框時綁 IntroHelp', () => {
         const dlg = read('../libs/ijnjs-ui/BibleVersionDialog/BibleVersionDialog.js')
-        expect(dlg).toContain("var HELPS = { fhlnt: 'nt', fhlwh: 'nt', gnt6: 'nt' }")
+        expect(dlg).toMatch(/var HELPS = \{ fhlnt: 'nt', fhlwh: 'nt', gnt6: 'nt',/)
         expect(dlg).toMatch(/closest\('\.intro-help'\)\.length\) \{ return \}/)
         expect(read('../index/FhlLeftWindow.es2023.js')).toMatch(/bindIntroHelp\(\$\('#bible-version-dialog'\), 'nt'\)/)
     })
@@ -53,7 +53,7 @@ describe('說明的主題字紫色 (help-topic)', () => {
         expect(renderIntroHtml('**什麼時候用**：想…\n\n**怎麼用**：點…')).toBe('<p><b class="help-topic">什麼時候用</b>：想…</p><p><b class="help-topic">怎麼用</b>：點…</p>')
     })
     it('現有說明檔的主題字都認得 (每份至少一個)', () => {
-        for (const f of ['新約原文說明', 'UBS版本差異說明', 'SN說明', '同源字說明', '搜尋說明', '本章特色說明', '使徒教父說明', '次經說明']) {
+        for (const f of ['新約原文說明', 'UBS版本差異說明', 'SN說明', '同源字說明', '搜尋說明', '本章特色說明', '使徒教父說明', '次經說明', '和合本說明']) {
             const keys = [...read(`../docs/${f}.md`).matchAll(/^\*\*([^*]+)\*\*/gm)].map(m => m[1])
             expect(keys.some(k => HELP_TOPIC_RE.test(k)), f).toBe(true)
         }

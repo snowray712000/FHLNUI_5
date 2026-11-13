@@ -14,6 +14,7 @@ const AF_HELP_URL = 'docs/使徒教父說明.md'
 const APO_HELP_URL = 'docs/次經說明.md'
 const UBS_HELP_URL = 'docs/UBS版本差異說明.md'
 const NT_HELP_URL = 'docs/新約原文說明.md'
+const CUV_HELP_URL = 'docs/和合本說明.md'
 
 /** @type {DialogHtml | null} */
 let helpDlg = null
@@ -33,7 +34,7 @@ export const SAME_TITLE_HTML = `<span class="item-title">同源字${helpButtonHt
 /**
  * 在 root 內按 .intro-help 開說明 (同時只開一個)
  * @param {JQuery<HTMLElement>} root
- * @param {'same'|'sn'|'search'|'leit'|'af'|'apo'|'ubs'|'nt'} [kind] 按鈕上有 data-help 的以按鈕為準 (一個容器裡有好幾種說明時)
+ * @param {'same'|'sn'|'search'|'leit'|'af'|'apo'|'ubs'|'nt'|'cuv'} [kind] 按鈕上有 data-help 的以按鈕為準 (一個容器裡有好幾種說明時)
  */
 export function bindIntroHelp(root, kind = 'same') {
     root.off('click.introHelp').on('click.introHelp', '.intro-help', e => {
@@ -47,6 +48,7 @@ const HELPS = {
     same: [SAME_HELP_URL, '同源字'], sn: [SN_HELP_URL, '原文SN'], search: [SEARCH_HELP_URL, '搜尋'],
     leit: [LEIT_HELP_URL, '本章特色', true], af: [AF_HELP_URL, '使徒教父', true], apo: [APO_HELP_URL, '次經', true], ubs: [UBS_HELP_URL, 'UBS 版本差異', true],
     nt: [NT_HELP_URL, '新約原文', true], // 譯本選擇裡新約原文、新約原文1993、UBS6 按鈕上的 ? 共用 (docs/z261112a)
+    cuv: [CUV_HELP_URL, '和合本', true], // 譯本選擇裡和合本一家六個按鈕 (FHL和合本、和合本2010、官話 / 文理 / 深文理 / 淺文理和合本) 上的 ? 共用 (docs/z261113d)
 }
 export const bindSameHelp = dlg => bindIntroHelp(dlg, 'same')
 
