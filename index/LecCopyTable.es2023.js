@@ -1047,8 +1047,13 @@ function trimRuns(runs) {
 }
 /** @param {Run[]} runs */
 const runsText = runs => runs.map(a => a.t).join('')
+/**
+ * 格內換行用 BR_SAME_CELL：Excel 把一般的 <br> 當成「換到下一列」(一格經文拆成好幾列)，
+ * 加 mso-data-placement:same-cell 才是格內換行 (同 Alt+Enter)；Word / PowerPoint / Pages 不認這個樣式，照常換行
+ */
+const BR_SAME_CELL = '<br style="mso-data-placement:same-cell">'
 /** @param {Run[]} runs */
-const runsHtml = runs => runs.map(a => a.t == '\n' ? '<br>' : a.c ? `<span style="color:${toRgb(a.c)}">${esc(a.t)}</span>` : esc(a.t)).join('')
+const runsHtml = runs => runs.map(a => a.t == '\n' ? BR_SAME_CELL :a.c ? `<span style="color:${toRgb(a.c)}">${esc(a.t)}</span>` : esc(a.t)).join('')
 /**
  * 主題的顏色多是 color-mix()，getComputedStyle 回傳 color(srgb 0 0.38 0.8) 這種寫法，Word 等貼上的程式不一定認得，
  * 轉成 rgb()；其他寫法原樣傳回 @param {string} c
