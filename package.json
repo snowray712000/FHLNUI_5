@@ -27,6 +27,7 @@
     "gen:ubsdiff": "node tools/gen_ubs_diff.mjs",
     "gen:ubsverses": "node tools/gen_ubs_verses.mjs",
     "gen:theme": "node tools/gen_apple_color.mjs",
-    "gen:gnt6sn": "node tools/gen_gnt6_sn.mjs"
+    "gen:gnt6sn": "node tools/gen_gnt6_sn.mjs",
+    "gen:preachvtt": "node tools/gen_preach_vtt.mjs"
   }
 }

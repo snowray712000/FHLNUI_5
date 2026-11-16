@@ -347,3 +347,112 @@
 .au-panel .pr-speaker { font-size: var(--fontsize); }
 .au-panel .au-item-name small { font-size: calc(var(--fontsize) * 0.85); }
 .au-panel .au-chip, .au-panel .au-item { min-height: var(--touch-min, 0px); }
+
+/* ===== 講道逐字稿 (FhlInfoPreach #trackWithTx，資料 index/preach_vtt/) ===== */
+.pr-track-wrap { display: flex; flex-direction: column; gap: 6px; }
+.au-panel .pr-tx-btn {
+    flex: none;
+    padding: 4px 8px;
+    border-radius: 999px;
+    color: var(--au-fg-muted);
+    font-size: calc(13px * var(--ui-k, 1));
+    white-space: nowrap;
+    min-height: var(--touch-min, 0px);
+}
+.au-panel .pr-tx-btn:hover { background: var(--au-bg-hover); }
+.au-panel .pr-tx-btn.on { color: var(--au-accent); }
+.pr-tx { display: flex; flex-direction: column; gap: 6px; }
+.pr-tx-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--au-fg-subtle);
+    font-size: calc(12px * var(--ui-k, 1));
+}
+.au-panel .pr-tx-follow { flex: none; }
+.pr-tx-body {
+    position: relative; /* #updateTx 用 cue.offsetTop 算捲動位置 */
+    max-height: min(60vh, calc(28em * var(--ui-k, 1)));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--au-border);
+    border-radius: 8px;
+    background: var(--au-bg);
+    padding: 4px 0;
+}
+.pr-tx-body:focus-visible { outline: 2px solid var(--au-accent); outline-offset: 1px; }
+.pr-cue {
+    display: flex;
+    gap: 8px;
+    margin: 0;
+    padding: 6px 10px;
+    cursor: pointer;
+    border-left: 3px solid transparent;
+}
+.pr-cue:hover { background: var(--au-bg-hover); }
+.pr-cue.on { background: var(--au-accent-bg); border-left-color: var(--au-accent); }
+.au-panel .pr-cue-t {
+    flex: none;
+    align-self: flex-start;
+    min-width: 3.6em;
+    padding: 0 2px;
+    color: var(--au-fg-subtle);
+    font-size: calc(12px * var(--ui-k, 1));
+    font-variant-numeric: tabular-nums;
+    line-height: calc(var(--fontsize) * 1.7);
+    text-align: right;
+}
+.pr-cue.on .pr-cue-t { color: var(--au-accent); }
+/* 逐字稿本文是「內容大小」，跟經文字型大小走 */
+.pr-cue-text { font-size: var(--fontsize); line-height: 1.7; }
+.pr-tx-tools { display: flex; gap: 6px; flex: none; }
+.au-panel .pr-tx-expand { flex: none; }
+
+/* 講道分頁不限寬：拉寬右側時逐字稿跟著寬 (有聲聖經仍是 520px) */
+.au-panel.pr-panel { max-width: none; }
+
+/* 逐字稿專注視窗 (#openFocus)：接近全畫面，放在 body 下 */
+.pr-focus-back {
+    position: fixed;
+    inset: 0;
+    z-index: 1100; /* 高於 jQuery UI 對話框 */
+    background: var(--overlay-bg);
+    display: flex;
+    padding: 12px;
+}
+.au-panel.pr-focus {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+    padding: calc(12px * var(--ui-k, 1)) calc(16px * var(--ui-k, 1));
+    gap: 10px;
+    border: 1px solid var(--au-border);
+    border-radius: 12px;
+    background: var(--au-bg);
+    box-shadow: 0 4px 24px var(--au-shadow);
+}
+.pr-focus-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pr-focus-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
+.au-panel .pr-focus-close {
+    flex: none;
+    width: max(36px, var(--touch-min, 0px));
+    height: max(36px, var(--touch-min, 0px));
+    border-radius: 50%;
+    font-size: calc(18px * var(--ui-k, 1));
+}
+.au-panel .pr-focus-close:hover { background: var(--au-bg-hover); }
+.pr-focus-ctl { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.pr-focus-ctl .pr-prog { flex: 1 1 16em; min-width: 12em; }
+.pr-tx-focus { flex: 1; min-height: 0; }
+.pr-tx-focus .pr-tx-body { flex: 1; max-height: none; }
+/* 很寬時，一行太長不好讀：文字欄最寬 48 字，置中 */
+.pr-tx-focus .pr-cue { max-width: calc(48em + 5em); margin: 0 auto; }
+/* 逐字稿說明列：工具多了會換行 */
+.pr-tx-head { flex-wrap: wrap; }
+.pr-tx-tools { flex-wrap: wrap; }
+/* 複製｜⏱ 併成一組 */
+.pr-tx-copygrp { display: inline-flex; }
+.au-panel .pr-tx-copygrp .pr-tx-copy { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.au-panel .pr-tx-copygrp .pr-tx-time { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }

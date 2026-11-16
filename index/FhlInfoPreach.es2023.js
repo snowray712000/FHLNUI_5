@@ -5,6 +5,8 @@ import { TPPageState } from './TPPageState.es2023.js'
 import { formatTime } from './AudioBibleVersions.es2023.js'
 import { MediaNowPlaying } from './MediaNowPlaying.es2023.js'
 import { el, icon } from './auDom.es2023.js'
+import { hasVttAsync, loadVttAsync, cueIndexAt, transcriptText, loadPassageAsync, formatClock, isLongVtt } from './PreachVtt.es2023.js'
+import { copy_text_to_clipboard } from './copy_text_to_clipboard_es2023.js'
 
 /**
  * 講道分頁 (FhlInfoContent 的 fhlInfoPreach，第一次切到時才載入)。取代舊的 static/preach_api/preach_api.js。
@@ -14,10 +16,21 @@ import { el, icon } from './auDom.es2023.js'
  *   同時只播一個 (播講道時有聲聖經暫停，反之亦然) 在 MediaNowPlaying
  * - 每位講員一張卡片：講員、經文範圍、大綱、錄音 (台語 / 華語…)、上一段 / 下一段 (該講員的)
  * - 讀經換節時整個重建，但正在播的不會停；若它不在新的卡片裡，上方顯示「正在播放」
+ * - 有逐字稿 (index/preach_vtt/，PreachVtt.es2023.js) 的錄音多一個「逐字稿」按鈕，展開在錄音下方：
+ *   點某段從那裡播、播放時目前那段反白並跟著捲 (使用者自己捲動後暫停跟隨幾秒)
  */
 
 const TAB_ID = 'fhlInfoPreach'
 const RATES = [0.75, 1, 1.25, 1.5, 2]
+/** localStorage：逐字稿要不要自動展開 ('1' / '0')、跟著播放捲動 ('1' / '0') */
+const LS_TX_OPEN = 'fhlPreachTxOpen'
+const LS_TX_FOLLOW = 'fhlPreachTxFollow'
+/** localStorage：複製逐字稿時要不要標時間 ('1' / '0') */
+const LS_TX_COPY_TIME = 'fhlPreachTxCopyTime'
+const lsGet = (k, def) => { try { return localStorage.getItem(k) ?? def } catch { return def } }
+const lsSet = (k, v) => { try { localStorage.setItem(k, v) } catch { } }
+/** 使用者自己捲逐字稿後，暫停跟隨幾毫秒 */
+const FOLLOW_PAUSE_MS = 6000
 
 /** @type {Map<string, Promise<import('./PreachSermon.es2023.js').DPreachSermon|null>>} */
 const cache = new Map()
@@ -48,6 +61,8 @@ export class PreachPlayer {
     media
     /** @type {DPreachNow|null} 目前載入的錄音 */
     cur = null
+    /** @type {number|null} 換錄音後，metadata 載入時要跳到的秒數 (點逐字稿某段) */
+    pendingSeek = null
     rate = 1
     hasError = false
     /** @type {(() => void)|null} 目前分頁畫面的更新函式 */
@@ -66,8 +81,14 @@ export class PreachPlayer {
         m.addEventListener('play', changed)
         m.addEventListener('pause', changed)
         m.addEventListener('ended', changed)
-        m.addEventListener('loadedmetadata', () => { m.playbackRate = this.rate; this.onTime?.() })
+        m.addEventListener('loadedmetadata', () => {
+            m.playbackRate = this.rate
+            if (this.pendingSeek != null) { m.currentTime = this.pendingSeek; this.pendingSeek = null }
+            this.onTime?.()
+        })
         m.addEventListener('timeupdate', () => this.onTime?.())
+        // 拖進度條 / 點逐字稿跳過去：逐字稿 (分頁內與專注視窗) 立刻捲到那段，即使剛剛自己捲過
+        m.addEventListener('seeked', () => FhlInfoPreach.s.syncTxAfterSeek())
         m.addEventListener('error', () => { if (m.getAttribute('src')) { this.hasError = true; changed() } })
 
         MediaNowPlaying.s.register({
@@ -93,6 +114,18 @@ export class PreachPlayer {
         this.media.playbackRate = this.rate
         this.#play()
         this.onChange?.()
+    }
+    /** 從某個時間點播 (逐字稿點某段) @param {DPreachNow} now @param {number} t 秒 */
+    playAt(now, t) {
+        if (this.cur?.url == now.url) {
+            if (this.media.readyState >= 1) this.media.currentTime = t
+            else this.pendingSeek = t
+            this.#play()
+            this.onTime?.()
+            return
+        }
+        this.pendingSeek = t
+        this.playTrack(now)
     }
     toggle() {
         if (this.isPlaying) this.media.pause()
@@ -136,10 +169,11 @@ export class FhlInfoPreach {
         r.cards = el('div', { class: 'pr-cards' }, el('div', { class: 'au-empty', text: '載入中…' }))
         r.rates = el('div', { class: 'au-seg', role: 'group', 'aria-label': '播放速度' },
             ...RATES.map(v => el('button', { class: 'au-chip', type: 'button', 'data-rate': v, onclick: () => p.setRate(v) }, `${v}×`)))
+        // 速度放最上面：展開逐字稿後卡片很長，放下面會看不到
         const root = el('div', { class: 'au-panel pr-panel' },
+            el('div', { class: 'au-row' }, el('span', { class: 'au-label', text: '速度' }), r.rates),
             r.now,
             r.cards,
-            el('div', { class: 'au-row' }, el('span', { class: 'au-label', text: '速度' }), r.rates),
             el('div', { class: 'au-foot' }, '講道錄音來源 ',
                 el('a', { href: 'https://bible.fhl.net/', target: '_blank', rel: 'noopener', text: '信望愛站' })),
         )
@@ -190,11 +224,226 @@ export class FhlInfoPreach {
                 el('div', { class: 'pr-range', text: s.title })),
             s.outline.length ? el('div', { class: 'pr-outline' }, ...s.outline.map(a1 => el('div', { text: a1 }))) : null,
             el('div', { class: 'pr-tracks' }, ...s.tracks.map(t =>
-                this.#trackRow({ url: t.url, label: t.label, speaker: s.speaker, title: s.title }))),
+                this.#trackWithTx({ url: t.url, label: t.label, speaker: s.speaker, title: s.title }))),
             (s.prev || s.next) ? el('div', { class: 'pr-nav' },
                 el('button', { class: 'au-link', type: 'button', disabled: s.prev == null, onclick: () => go(s.prev) }, icon('angle-left'), ' 上一段'),
                 el('button', { class: 'au-link', type: 'button', disabled: s.next == null, onclick: () => go(s.next) }, '下一段 ', icon('angle-right'))) : null,
         )
+    }
+
+    /**
+     * 錄音列 + (有逐字稿時) 逐字稿按鈕與展開區。逐字稿清單非同步查，查到才加按鈕
+     * @param {DPreachNow} now
+     */
+    #trackWithTx(now) {
+        const row = this.#trackRow(now)
+        const wrap = el('div', { class: 'pr-track-wrap' }, row)
+        hasVttAsync(now.url).then(has => {
+            if (!has) return
+            const tx = el('div', { class: 'pr-tx', 'data-url': now.url, hidden: true })
+            const btn = el('button', { class: 'au-link pr-tx-btn', type: 'button', 'aria-expanded': 'false', title: '逐字稿', onclick: () => setOpen(tx.hidden) },
+                icon('file-text-o'), el('span', { class: 'pr-tx-btn-text', text: ' 逐字稿' }))
+            const setOpen = (open, save = true) => {
+                tx.hidden = !open
+                btn.setAttribute('aria-expanded', String(open))
+                btn.classList.toggle('on', open)
+                if (save) lsSet(LS_TX_OPEN, open ? '1' : '0')
+                if (open && tx._cues == null && !tx._loading) this.#fillTxAsync(tx, now)
+                else if (open) this.#updateTx(PreachPlayer.s, tx, true)
+            }
+            row.querySelector('.pr-dl').before(btn)
+            wrap.append(tx)
+            if (lsGet(LS_TX_OPEN, '1') == '1') setOpen(true, false)
+        })
+        return wrap
+    }
+
+    /**
+     * 載入並畫出逐字稿
+     * @param {HTMLElement} tx @param {DPreachNow} now
+     * @param {boolean} [isFocus] 在專注視窗裡 (不放「放大」鈕)
+     */
+    async #fillTxAsync(tx, now, isFocus = false) {
+        tx.replaceChildren(el('div', { class: 'au-empty', text: '逐字稿載入中…' }))
+        tx._loading = true
+        let vtt
+        try { vtt = await loadVttAsync(now.url) }
+        catch (err) {
+            console.warn('逐字稿載入失敗', err) // tx._cues 仍是 null，收合再展開會重試
+            tx.replaceChildren(el('div', { class: 'au-empty', text: '逐字稿載入失敗，收合後再展開一次試試。' }))
+            return
+        }
+        finally { tx._loading = false }
+        const p = PreachPlayer.s
+        const follow = el('button', { class: 'au-chip pr-tx-follow', type: 'button', title: '播放時，逐字稿跟著目前講到的地方捲動' }, '跟著捲動')
+        const setFollow = on => { tx._follow = on; follow.classList.toggle('on', on); follow.setAttribute('aria-pressed', String(on)) }
+        follow.addEventListener('click', () => {
+            setFollow(!tx._follow)
+            lsSet(LS_TX_FOLLOW, tx._follow ? '1' : '0')
+            tx._userAt = 0
+            this.#updateTx(p, tx, true)
+        })
+        setFollow(lsGet(LS_TX_FOLLOW, '1') == '1')
+
+        const long = isLongVtt(vtt) // 超過 1 小時：時間欄一律 時:分:秒，對齊
+        const body = el('div', { class: 'pr-tx-body', tabindex: '0', 'aria-label': '逐字稿' },
+            ...vtt.cues.map((c, i) => el('p', { class: 'pr-cue', 'data-i': i },
+                el('button', { class: 'pr-cue-t', type: 'button', title: '從這裡播放', onclick: () => { tx._userAt = 0; p.playAt(now, c.start) } }, formatClock(c.start, long)),
+                el('span', { class: 'pr-cue-text', text: c.text }))))
+        // 使用者自己捲 (滾輪 / 觸控 / 拖捲軸)：暫停跟隨一下。我們自己捲的 (tx._autoAt 之後 1 秒內) 不算
+        body.addEventListener('scroll', () => { if (Date.now() - (tx._autoAt ?? 0) > 1000) tx._userAt = Date.now() }, { passive: true })
+        // 點文字 (不是選取) 也從那裡播
+        body.addEventListener('click', e => {
+            const cue = e.target.closest('.pr-cue')
+            if (cue == null || e.target.closest('.pr-cue-t') || String(getSelection()) != '') return
+            tx._userAt = 0
+            p.playAt(now, vtt.cues[+cue.dataset.i].start)
+        })
+
+        const m = vtt.meta
+        const note = [m.status == 'proofread' ? '語音辨識後經人工校對' : '語音辨識草稿，未校對', '時間為自動對齊，可能差幾秒']
+        tx._cues = vtt.cues
+        tx._body = body
+        tx._idx = -2
+        // 複製全文 (給 AI 當上下文)：預設每段落 (約 1 分鐘) 開頭標 [分:秒]；⏱ 切換要不要時間
+        const timeBtn = el('button', { class: 'au-chip pr-tx-time', type: 'button', title: '複製時每段落開頭標 [分:秒]，AI 回答時可以指出「約 9 分處」' }, icon('clock-o'))
+        const setTime = on => { timeBtn.classList.toggle('on', on); timeBtn.setAttribute('aria-pressed', String(on)); timeBtn.setAttribute('aria-label', on ? '複製含時間' : '複製不含時間') }
+        setTime(lsGet(LS_TX_COPY_TIME, '1') == '1')
+        timeBtn.addEventListener('click', () => {
+            const on = timeBtn.getAttribute('aria-pressed') != 'true'
+            setTime(on)
+            lsSet(LS_TX_COPY_TIME, on ? '1' : '0')
+        })
+        const copyText = el('span', { text: ' 複製' })
+        const copyBtn = el('button', { class: 'au-chip pr-tx-copy', type: 'button', title: '複製逐字稿全文，前面附上這段經文 (FHL和合本)，可貼給 AI 當討論的上下文' }, icon('copy'), copyText)
+        copyBtn.addEventListener('click', async () => {
+            const withTime = timeBtn.getAttribute('aria-pressed') == 'true'
+            // 經文要網路查；copy_text_to_clipboard 讓 Safari 在手勢內延遲取資料
+            const ok = await copy_text_to_clipboard(async () => {
+                const passage = await loadPassageAsync(now.url, TPPageState.s.gb == 1)
+                return transcriptText(vtt, { speaker: now.speaker, title: now.title, url: now.url, withTime, passage })
+            })
+            copyText.textContent = ok === false ? ' 複製失敗' : ' 已複製'
+            clearTimeout(copyBtn._t)
+            copyBtn._t = setTimeout(() => { copyText.textContent = ' 複製' }, 1500)
+        })
+        const copyGrp = el('span', { class: 'pr-tx-copygrp' }, copyBtn, timeBtn)
+        const expand = isFocus ? null : el('button', { class: 'au-chip pr-tx-expand', type: 'button', title: '放大成接近全畫面，專心看講道', onclick: () => this.#openFocus(now) },
+            icon('expand'), ' 放大')
+        tx.replaceChildren(
+            el('div', { class: 'pr-tx-head' }, el('span', { class: 'pr-tx-note', text: note.join('；') }),
+                el('span', { class: 'pr-tx-tools' }, copyGrp, follow, expand)),
+            body)
+        this.#updateTx(p, tx, true)
+    }
+
+    /**
+     * 專注模式：逐字稿放進接近全畫面的視窗 (上方有播放、進度、速度)，Esc / ✕ / 點外面關閉。
+     * 放在 body 下 (不受 #fhlInfoContent 寬度限制)，自己聽 media 事件更新，不靠分頁的 onTime
+     * @param {DPreachNow} now
+     */
+    #openFocus(now) {
+        document.querySelector('.pr-focus')?._close?.()
+        const p = PreachPlayer.s
+        const m = p.media
+        const isCur = () => p.cur?.url == now.url
+        const lastFocus = document.activeElement
+
+        const tx = el('div', { class: 'pr-tx pr-tx-focus', 'data-url': now.url })
+        const playBtn = el('button', { class: 'pr-play', type: 'button', onclick: () => isCur() ? p.toggle() : p.playTrack(now) })
+        const cur = el('span', { class: 'au-time' })
+        const remain = el('span', { class: 'au-time' })
+        const bar = el('input', { class: 'au-bar', type: 'range', min: 0, max: 1000, step: 1, value: 0, 'aria-label': '播放進度' })
+        let seeking = false
+        bar.addEventListener('input', () => { seeking = true; cur.textContent = formatTime(bar.value / 1000 * (m.duration || 0)) })
+        bar.addEventListener('change', () => { seeking = false; if (isCur()) p.seek(bar.value / 1000) })
+        const rates = el('div', { class: 'au-seg', role: 'group', 'aria-label': '播放速度' },
+            ...RATES.map(v => el('button', { class: 'au-chip', type: 'button', 'data-rate': v, onclick: () => p.setRate(v) }, `${v}×`)))
+        const closeBtn = el('button', { class: 'au-link pr-focus-close', type: 'button', title: '關閉 (Esc)', 'aria-label': '關閉' }, icon('times'))
+
+        const box = el('div', { class: 'au-panel pr-focus', role: 'dialog', 'aria-modal': 'true', 'aria-label': `逐字稿：${now.speaker} ${now.title}` },
+            el('div', { class: 'pr-focus-head' },
+                el('div', { class: 'pr-focus-title' },
+                    el('span', { class: 'pr-speaker', text: now.speaker }),
+                    el('span', { class: 'pr-range', text: `${now.title}${now.label ? `（${now.label}）` : ''}` })),
+                closeBtn),
+            el('div', { class: 'pr-focus-ctl' },
+                playBtn,
+                el('div', { class: 'au-prog pr-prog' }, cur, bar, remain),
+                rates),
+            tx)
+        const back = el('div', { class: 'pr-focus-back' }, box)
+
+        const refresh = () => {
+            const on = isCur()
+            const playing = on && p.isPlaying
+            playBtn.replaceChildren(icon(playing ? 'pause' : 'play'))
+            playBtn.setAttribute('aria-label', playing ? '暫停' : '播放')
+            const d = on ? m.duration : NaN
+            if (!seeking) {
+                cur.textContent = formatTime(on ? m.currentTime : 0)
+                bar.value = isFinite(d) && d > 0 ? Math.round(m.currentTime / d * 1000) : 0
+            }
+            remain.textContent = isFinite(d) ? '-' + formatTime(d - m.currentTime) : '-:--'
+            bar.disabled = !isFinite(d)
+            for (const b of rates.children) b.classList.toggle('on', +b.dataset.rate == p.rate)
+            this.#updateTx(p, tx)
+        }
+        const EVS = ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata', 'ratechange', 'emptied']
+        for (const ev of EVS) m.addEventListener(ev, refresh)
+        // capture：先於 jQuery UI 對話框 / 全螢幕的 Esc
+        const onKey = e => { if (e.key == 'Escape') { e.stopPropagation(); e.preventDefault(); close() } }
+        document.addEventListener('keydown', onKey, true)
+        const close = () => {
+            for (const ev of EVS) m.removeEventListener(ev, refresh)
+            document.removeEventListener('keydown', onKey, true)
+            back.remove()
+            lastFocus?.focus?.()
+        }
+        box._close = close
+        closeBtn.addEventListener('click', close)
+        back.addEventListener('click', e => { if (e.target == back) close() })
+
+        document.body.append(back)
+        refresh()
+        closeBtn.focus()
+        this.#fillTxAsync(tx, now, true).then(() => this.#updateTx(p, tx, true))
+    }
+
+    /** 跳到別的時間後 (seeked)：正在播的錄音的逐字稿，取消「使用者捲過暫停跟隨」，立刻捲到那段 */
+    syncTxAfterSeek() {
+        const p = PreachPlayer.s
+        for (const tx of document.querySelectorAll('.pr-tx')) {
+            if (tx.dataset.url != p.cur?.url) continue
+            tx._userAt = 0
+            this.#updateTx(p, tx, true)
+        }
+    }
+
+    /**
+     * 目前那段反白，必要時捲過去
+     * @param {PreachPlayer} p @param {HTMLElement} tx @param {boolean} [force] 不管有沒有換段都捲
+     */
+    #updateTx(p, tx, force = false) {
+        if (tx.hidden || tx._cues == null) return
+        const on = p.cur?.url == tx.dataset.url
+        const idx = on && (p.media.currentTime > 0 || p.isPlaying) ? cueIndexAt(tx._cues, p.media.currentTime) : -1
+        if (idx == tx._idx && !force) return
+        const body = tx._body
+        body.querySelector('.pr-cue.on')?.classList.remove('on')
+        tx._idx = idx
+        if (idx < 0) return
+        const cue = body.children[idx]
+        cue.classList.add('on')
+        if (!tx._follow || Date.now() - (tx._userAt ?? 0) < FOLLOW_PAUSE_MS) return
+        // 只捲逐字稿自己的框，目前那段放在上面約 1/4 處 (不用 scrollIntoView，免得整個分頁跟著捲)
+        const top = cue.offsetTop - body.clientHeight / 4 // body 是 position: relative
+        const to = Math.max(0, Math.min(top, body.scrollHeight - body.clientHeight))
+        // 離很遠 (點了別段、拖了進度) 直接跳；附近才平滑捲。平滑捲有時不動 (分頁在背景)，過一下補正
+        const far = force || Math.abs(to - body.scrollTop) > body.clientHeight
+        tx._autoAt = Date.now()
+        body.scrollTo({ top: to, behavior: far ? 'auto' : 'smooth' })
+        if (!far) setTimeout(() => { if (tx._idx == idx && Math.abs(body.scrollTop - to) > 2) { tx._autoAt = Date.now(); body.scrollTop = to } }, 700)
     }
 
     /** 一個錄音：播放鍵、名稱、(播放中) 進度、下載 @param {DPreachNow} now */
@@ -253,5 +502,6 @@ export class FhlInfoPreach {
             row._remain.textContent = isFinite(d) ? '-' + formatTime(d - m.currentTime) : '-:--'
             row._bar.disabled = !isFinite(d)
         }
+        for (const tx of root.querySelectorAll('.pr-tx')) this.#updateTx(p, tx)
     }
 }

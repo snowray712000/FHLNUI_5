@@ -75,6 +75,7 @@ npm run dev
 | 獨立 | `gen:af` | `af_books.json` | `api/qaf.php` (約 300 個請求) | 每次都重抓 |
 | 獨立 | `gen:apo` | `apo_books.json` | `api/qsub.php` (約 450 個請求) | 每次都重抓 |
 | 獨立 | `gen:s2t` | `s2t.json` | 和合本、新譯本繁簡 (約 4800 個請求，4–6 分鐘，可中斷續跑) | 刪 `tools/.cache/s2t_chapters.json` |
+| 獨立 | `gen:preachvtt` | `index/preach_vtt/` (講道逐字稿 .vtt + `index.json`) | 本機 `../語音辨識/信望愛/講道` (離線；可 `-- 其它資料夾`)，新書卷逐字稿完成後跑 | — |
 | 獨立 | `gen:theme` | `index/theme/apple-color-ios.css` | `node_modules/@fhlnet/color-apple` (升級套件後跑；離線) | — |
 
 步驟 1 重跑後，步驟 2、3 依賴 db 的都要跟著重跑。後端 UBS5 / UBS6 有改時，跑 `gen:ubsdiff -- --rescan` 與 `gen:gnt6sn -- --refetch` (清單增減還要先換 csv 再 `gen:ubsverses`)。各指令的細節寫在 `tools/gen_*.mjs` 檔頭與 [CLAUDE.md](CLAUDE.md) 的 Data Files。
