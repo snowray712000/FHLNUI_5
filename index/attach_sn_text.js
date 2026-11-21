@@ -17,7 +17,7 @@ function split_punctuation(dtexts) {
     }
 
     if (dt.w != null && dt.tp == null && dt.isRef != 1) { // 已經切好的出處 (gnt6 小標) 不切
-      let r1 = splitStringByRegex(dt.w, /([：「！，。；（）？、』『.:;,])/g);
+      let r1 = splitStringByRegex(dt.w, /(#[^|]+\||[：「！，。；（）？、』『.:;,])/g); // 先抓整段出處 #太 21:33-46;路 20:9-19|，不然裡面的 : ; 會把它切碎，後面 addReference 就認不出來 (和合本2010 可12 小標)
       if (r1 == null) continue
       if ( r1.length == 1) {
         dt.ispun = 1
@@ -30,6 +30,9 @@ function split_punctuation(dtexts) {
         const dt2 = structuredClone(dt)
         if ( a1.exec == null ){
           dt2.w = a1.w
+        } else if (a1.w.startsWith('#')) {
+          dt2.w = a1.w
+          dt2.isRef = 1 // 整段出處，不切標點，由 addReference 解析
         } else {
           dt2.w = a1.w
           dt2.ispun = 1
