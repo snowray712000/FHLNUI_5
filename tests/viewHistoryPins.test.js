@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { pushAddress, togglePin, clearKeepPinned, displayOrder } from '../index/viewHistoryPins.es2023.js'
+import { pushAddress, togglePin, clearKeepPinned, displayOrder, historyKey } from '../index/viewHistoryPins.es2023.js'
 
 const jas5 = { book: 59, chap: 5, sec: 1 }
 const h = (book, chap, sec = 1, pin) => (pin ? { book, chap, sec, pin } : { book, chap, sec })
@@ -45,5 +45,36 @@ describe('viewHistoryPins', () => {
         let d = [h(59, 5, 1, 3), h(59, 4, 1, 2), h(59, 2, 1, 1)]
         d = pushAddress(d, { book: 59, chap: 2, sec: 1 })
         expect(displayOrder(d).map(x => x.item.chap)).toEqual([2, 5, 4])
+    })
+})
+
+describe('viewHistoryPins 多段 (docs/z261121c)', () => {
+    const segs = [{ book: 41, chap: 1, from: 3, to: 5 }, { book: 40, chap: 2, from: 5, to: 7 }]
+    it('同一組段落換 active 是同一筆，節更新、segs 留著', () => {
+        let d = [h(1, 1)]
+        d = pushAddress(d, { book: 41, chap: 1, sec: 3, segs })
+        d = pushAddress(d, { book: 40, chap: 2, sec: 6, segs })
+        expect(d.length).toBe(2)
+        expect(d[0]).toEqual({ book: 40, chap: 2, sec: 6, segs })
+    })
+    it('多段與同章的整章項目是不同筆', () => {
+        let d = [h(40, 2, 1)]
+        d = pushAddress(d, { book: 40, chap: 2, sec: 6, segs })
+        expect(d.length).toBe(2)
+        d = pushAddress(d, { book: 40, chap: 2, sec: 9 })
+        expect(d.length).toBe(2)
+        expect(d[0]).toEqual({ book: 40, chap: 2, sec: 9 })
+    })
+    it('釘的是那組段落', () => {
+        let d = pushAddress([h(40, 2)], { book: 41, chap: 1, sec: 3, segs })
+        d = togglePin(d, { book: 41, chap: 1, segs }, 7)
+        expect(d[0].pin).toBe(7)
+        expect(d[1].pin).toBeUndefined()
+        d = pushAddress(d, { book: 40, chap: 2, sec: 5, segs })
+        expect(d[0].pin).toBe(7)
+    })
+    it('historyKey 不看書名，只看位置', () => {
+        expect(historyKey({ book: 41, chap: 1, segs })).toBe('p:41.1.3-5;40.2.5-7')
+        expect(historyKey({ book: 41, chap: 1 })).toBe('c:41.1')
     })
 })

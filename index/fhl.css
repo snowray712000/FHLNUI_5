@@ -1202,6 +1202,17 @@ body {
 #viewHistory li:hover {
     color: var(--accent-fg);
 }
+/* 多段那一筆 (index/viewHistoryLabel.es2023.js、docs/z261121c)：太長就省略號 (title 有完整的)，active 那段加粗、後面小字節號 */
+#viewHistory li .vh-label.vh-passage {
+    display: inline-block;
+    max-width: calc(100% - 2em);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+}
+.vh-label .vh-seg.act { font-weight: 700; }
+.vh-label .vh-act { color: var(--fg-muted); font-size: 0.8em; }
 /* 📌：同譯本選擇的 .vpin。沒釘 = 平常幾乎看不到 (滑過才浮出，觸控裝置恆淡顯)，釘住 = 恆亮 */
 #viewHistory li .vh-pin {
     cursor: pointer;
@@ -2538,6 +2549,24 @@ body.lec-col-resizing, body.lec-col-resizing * {
 #lecMain > .lec-grid > .vercol {
     display: contents;
 }
+/* 多段模式 (index/PassageState.es2023.js、docs/z261121c)：每段前面的段標題 (可1:3-5)，點了看整章 */
+#lecMain > .passage-seg-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0.5em 0 0.25em;
+    padding: 0.15em 0.6em;
+    font-size: calc(var(--fontsize) * 0.9);
+    font-weight: bold;
+    color: var(--title1-fg);
+    background: var(--surface2-bg);
+    border-bottom: 1px solid var(--line);
+    border-radius: 4px;
+    cursor: pointer;
+    user-select: none;
+}
+#lecMain > .passage-seg-head:first-child { margin-top: 0; }
+#lecMain > .passage-seg-head:hover { background: var(--hover-bg); }
 #lecMain > .lec-grid .paragraph {
     min-width: 0;
     padding: 0.4375em 0.25rem; /* 7px @ 12pt；用 em 讓上下留白跟字大小走，字縮到 70% 時節與節之間不會比一行還高 */
@@ -2851,6 +2880,26 @@ body.lec-col-resizing, body.lec-col-resizing * {
 .verse-grid.vg-interleaved .vg-label { font-size: 0.85em; color: var(--fg-muted); }
 /* 「上下文」開整章時，標示被點的那幾節 (與經文區同色) */
 .ref-dlg .lec.selected { background: var(--lec-selected-bg); }
+/* 交互參照預覽上方一列：前往 (經文區顯示這整組，docs/z261121c) + 只顯示第一個譯本 */
+.ref-dlg-top {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 0 0 4px;
+}
+.ref-dlg-top .ref-dlg-bar { margin: 0; }
+.ref-goto-all {
+    padding: 1px 10px;
+    min-height: var(--touch-min, 0px);
+    font-size: calc(10pt * var(--ui-k, 1));
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--accent-fg);
+    cursor: pointer;
+}
+.ref-goto-all:hover { background: var(--accent-bg); }
 .ref-dlg-bar {
     display: inline-flex;
     align-items: center;
@@ -2971,6 +3020,7 @@ body.lec-col-resizing, body.lec-col-resizing * {
     cursor: pointer;
 }
 .vh-pop-go { flex: 1; padding: 4px 8px 4px 14px; text-align: left; white-space: nowrap; }
+.vh-pop-go .vh-passage { display: inline-block; max-width: 22em; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; } /* 多段那一筆太長：省略號 */
 /* 📌：同左側清單的 .vh-pin。沒釘 = 淡淡的 (滑過浮出)，釘住 = 恆亮；觸控裝置恆淡顯、按鈕加寬 */
 .vh-pop-pin { padding: 0 12px 0 6px; font-size: 0.85em; opacity: 0.25; filter: grayscale(1); }
 .vh-pop-item:hover .vh-pop-pin { opacity: 0.5; }

@@ -233,6 +233,22 @@ export class BookRegistry {
     static loadApoAsync(url) { return BookRegistry.loadCorpusAsync('apo', url) }
 
     /**
+     * 新舊約以外的一段 (多段經文用，docs/z261121c)：`遺訓1:2-4`、`遺訓1:2`、`遺訓1` (整章；該章只有沒編號的段落時是 0–0)
+     * 新舊約、認不得回 null
+     * @param {string} str
+     * @returns {{book:number; chap:number; from:number; to:number} | null}
+     */
+    static parseRefRange(str) {
+        const m = /^\s*([^\d\s;,/:：-]+?)\s*(\d+)(?:[:：](\d+)(?:\s*[-–]\s*(\d+))?)?\s*$/.exec(String(str))
+        if (m == null) return null
+        const book = BookRegistry.idOfName(m[1])
+        if (book < 0 || BookRegistry.isCanon(book)) return null
+        const chap = +m[2]
+        if (m[3] == null) return { book, chap, from: BookRegistry.countVerse(book, chap) > 0 ? 1 : 0, to: BookRegistry.countVerse(book, chap) }
+        const from = +m[3]
+        return { book, chap, from, to: m[4] != null ? Math.max(+m[4], from) : from }
+    }
+    /**
      * 解析「書名 章[:節]」，只認新舊約以外已註冊的書，例如 `遺訓1:2`、`黑馬牧人書3`。
      * 新舊約由 splitReference 處理；這裡不接受範圍、多筆、英文縮寫 (有空白或數字)
      * @param {string} str

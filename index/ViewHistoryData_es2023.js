@@ -36,15 +36,15 @@ export class ViewHistoryData {
      * - 可能是 選擇章節 對話方塊觸發
      * - 可能是 selected 節 變更觸發
      * - 總之，只要觸發 go 事件，就會被加入
-     * @param {{book: number, chap: number, sec: number}} address
+     * @param {{book: number, chap: number, sec: number, segs?: import('./passage.es2023.js').Segment[]}} address segs：多段模式那組段落 (docs/z261121c)
      */
     main_new_address(address) {
         const book = address.book || 1;
         const chap = address.chap || 1;
         const sec = address.sec || 1;
 
-        // 同章舊的拿掉 (📌 帶過來)、放最前面、超過 24 個丟沒釘的最舊
-        this.datas = pushAddress(this.datas, { book, chap, sec });
+        // 同章 (多段是同一組段落) 舊的拿掉 (📌 帶過來)、放最前面、超過 24 個丟沒釘的最舊
+        this.datas = pushAddress(this.datas, { book, chap, sec, segs: address.segs });
 
         // 設定為第 0 個
         this.idx = 0;
@@ -65,7 +65,7 @@ export class ViewHistoryData {
      */
     main_get_exist_book_chap(address) {
         // 找到第一個符合的 book chap
-        const idx = this.datas.findIndex(a1 => a1.book == address.book && a1.chap == address.chap);
+        const idx = this.datas.findIndex(a1 => !a1.segs?.length && a1.book == address.book && a1.chap == address.chap); // 只看整章的項目
         if (idx >= 0) {
             // 找到的話，回傳那個 address
             return {

@@ -1,5 +1,5 @@
 import { el } from './auDom.es2023.js'
-import { BookRegistry } from './BookRegistry.es2023.js'
+import { historyLabel } from './viewHistoryLabel.es2023.js'
 import { TPPageState } from './TPPageState.es2023.js'
 import { ViewHistoryData } from './ViewHistoryData_es2023.js'
 import { displayOrder } from './viewHistoryPins.es2023.js'
@@ -29,7 +29,6 @@ export function showViewHistoryPopup(anchor) {
     const { datas, idx: curIdx } = ViewHistoryData.s
     const gb = TPPageState.s.gb == 1
     const rows = displayOrder(datas).map(({ item: a, idx }) => {
-        const sec = a.sec || 1
         const cls = 'vh-pop-item' + (idx == curIdx ? ' current' : '') + (a.pin ? ' pinned' : '')
         // 左側清單的 li 一直都在 DOM 裡 (面板收起來也有)，直接觸發它，跳轉 / 釘選邏輯就只有一份 (ViewHistory.init)
         const $li = () => $(`#viewHistory li[didx="${idx}"]`).first()
@@ -37,9 +36,9 @@ export function showViewHistoryPopup(anchor) {
             el('button', {
                 type: 'button', class: 'vh-pop-go', title: idx == curIdx ? '目前這一筆' : '',
                 onclick: () => { close(); $li().trigger('click') },
-            }, BookRegistry.nameShort(a.book, gb) + a.chap + ':' + sec),
+            }, historyLabel(a, gb)), // 多段那一筆：active 那段加粗 + 節號 (docs/z261121c)
             el('button', {
-                type: 'button', class: 'vh-pop-pin', title: a.pin ? '拔掉釘選' : '釘住這一章 (換節仍會更新，不會被擠掉、也不被清除)',
+                type: 'button', class: 'vh-pop-pin', title: a.pin ? '拔掉釘選' : (a.segs?.length ? '釘住這一組經文' : '釘住這一章') + ' (換節仍會更新，不會被擠掉、也不被清除)',
                 onclick: () => {
                     $li().find('.vh-pin').trigger('click') // 釘 / 拔掉，左側清單也跟著重畫
                     const top = pop.scrollTop

@@ -11,6 +11,7 @@ import { assert } from './assert_es2023.js';
 import { DocumentCustomListenerState } from './DocumentCustomListenerState_es2023.js';
 import { ViewHistoryData } from './ViewHistoryData_es2023.js';
 import { BibleConstant } from './BibleConstant.es2023.js';
+import { currentPassage, applyHistoryItem } from './PassageState.es2023.js';
 export function makeSure_ps_history_not_empty(){
     assert(TPPageState.s != null && TPPageState.s.history != null, "TPPageState.s.history is null");
     // 舊的預設值是 { chineses: "創", chap: 1 } 沒有 book，清單會顯示 NaN，所以用 chineses 補上 book，補不了的就丟掉
@@ -24,7 +25,8 @@ export function makeSure_ps_history_not_empty(){
         const chap = parseInt(a1.chap, 10);
         const sec = parseInt(a1.sec, 10) || 1;
         const pin = Number(a1.pin) > 0 ? { pin: Number(a1.pin) } : {};
-        return { book, chap, sec, ...pin };
+        const segs = validSegs(a1.segs) ? { segs: a1.segs } : {}; // 多段模式那一筆 (docs/z261121c)
+        return { book, chap, sec, ...pin, ...segs };
     }).filter(a1 => BookRegistry.corpusOf(a1.book) != null && a1.chap >= 1); // 只看編號範圍：使徒教父的書卷表此時可能還沒載入
 
     if (TPPageState.s.history.length == 0) {
@@ -34,6 +36,10 @@ export function makeSure_ps_history_not_empty(){
             sec: parseInt(TPPageState.s.sec, 10) || 1
         }];
     }
+}
+/** @param {any} segs */
+function validSegs(segs) {
+    return Array.isArray(segs) && segs.length > 0 && segs.every(s => s != null && [s.book, s.chap, s.from, s.to].every(n => Number.isInteger(n) && n >= 0))
 }
 function trigger_init() {
     const _datas = ViewHistoryData.s.datas;
@@ -86,8 +92,9 @@ export function addViewHistoryEvents(){
             return;
         }
 
-        // 更新清單資料
-        ViewHistoryData.s.main_new_address(p1);
+        // 更新清單資料 (多段模式：記那組段落，同範圍換節是同一筆，docs/z261121c)
+        const segs = currentPassage();
+        ViewHistoryData.s.main_new_address(segs ? { ...p1, segs } : p1);
         
         // render
         trigger_vh_itemschanged();
@@ -105,12 +112,7 @@ export function addViewHistoryEvents(){
         FhlInfo.s.render(TPPageState.s);
     }
     function change_address_of_ps_via_vh_idxchanged() {
-        const address = ViewHistoryData.s.current_address;
-        
-        let ps = TPPageState.s;
-        ps.bookIndex = address.book;
-        ps.chap = address.chap;
-        ps.sec = address.sec || 1;
+        applyHistoryItem(ViewHistoryData.s.current_address); // 多段那一筆回到那組段落
     }
 
     // 當 fhlLecture 中的 bclick 或 nclick 被按下的時候

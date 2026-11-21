@@ -10,6 +10,15 @@ import { assert } from './assert_es2023.js'
 import { testThenDoAsync } from './testThenDo.es2023.js'
 import { TPPageState } from './TPPageState.es2023.js'
 import { displayOrder } from './viewHistoryPins.es2023.js'
+import { historyLabel } from './viewHistoryLabel.es2023.js'
+import { applyHistoryItem } from './PassageState.es2023.js'
+
+/** li 的 data-segs (多段那一筆)；沒有或壞掉回 undefined @param {JQuery<HTMLElement>} $li */
+function segsOfLi($li) {
+    const s = $li.attr('data-segs')
+    if (!s) return undefined
+    try { return JSON.parse(s) } catch { return undefined }
+}
 
 /**
  * - 歷史記錄 繪圖 核心在這裡
@@ -45,9 +54,12 @@ export class ViewHistory {
                 const pinned = !!a1.pin
 
                 // 不再使用 chineses, 使用 book 來查詢 chineses ... 1based 所以要 -1 
+                // 多段那一筆 (docs/z261121c) 多帶 data-segs，點了回到那組段落
+                const isPassage = !!a1.segs?.length
                 $("<li>").attr('book', a1.book).attr('chap', a1.chap).attr('sec', sec).attr('didx', idx).toggleClass('pinned', pinned)
-                    .text(BookRegistry.nameShort(a1.book, TPPageState.s.gb == 1) + a1.chap + ':' + sec)
-                    .append($('<i>', { class: 'vh-pin', text: '📌', title: pinned ? '拔掉釘選' : '釘住這一章 (換節仍會更新，不會被擠掉、也不被清除)' }))
+                    .attr('data-segs', isPassage ? JSON.stringify(a1.segs) : null)
+                    .append(historyLabel(a1, TPPageState.s.gb == 1))
+                    .append($('<i>', { class: 'vh-pin', text: '📌', title: pinned ? '拔掉釘選' : (isPassage ? '釘住這一組經文 (換節仍會更新，不會被擠掉、也不被清除)' : '釘住這一章 (換節仍會更新，不會被擠掉、也不被清除)') }))
                     .appendTo(ul);
             })
         }
@@ -84,9 +96,7 @@ export class ViewHistory {
                 })
 
                 let ps = TPPageState.s
-                ps.bookIndex = book;
-                ps.chap = parseInt($(this).attr('chap'));
-                ps.sec = sec;
+                applyHistoryItem({ book, chap, sec, segs: segsOfLi($(this)) }) // 多段那一筆回到那組段落，整章的離開多段模式
                 //setPageState(ps); // 不要 trigger 出 'go'
                 
                 BookSelect.s.render();
@@ -99,7 +109,7 @@ export class ViewHistory {
             click: function (e) {
                 e.stopPropagation(); // 不要連帶跳轉
                 const $li = $(this).closest('li');
-                $li.trigger('pintoggle', { book: parseInt($li.attr('book')), chap: parseInt($li.attr('chap')) });
+                $li.trigger('pintoggle', { book: parseInt($li.attr('book')), chap: parseInt($li.attr('chap')), segs: segsOfLi($li) });
             }
         }, '.vh-pin').on({
             click: function (e) {

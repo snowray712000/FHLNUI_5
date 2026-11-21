@@ -17,6 +17,7 @@ import { ViewHistory } from "./ViewHistory.es2023.js"
 import { TPPageState } from "./TPPageState.es2023.js"
 import { BookSelect } from "./BookSelect.es2023.js"
 import { triggerGoEventWhenPageStateAddressChange } from "./triggerGoEventWhenPageStateAddressChange.es2023.js"
+import { setPassageByAddrs } from "./PassageState.es2023.js"
 
 import { BibleConstantHelper } from "./BibleConstantHelper.es2023.js"
 import { cvt_others } from "./cvt_others.js"
@@ -77,7 +78,7 @@ export function queryReferenceAndShowAtDialogAsync(jo) {
 
         let htmlContent = `<ul>
         <li><b>預覽</b>：跳出小視窗顯示這段經文，原本讀的地方不動。</li>
-        <li><b>前往</b>：主畫面直接跳到這段範圍的第一節。</li>
+        <li><b>前往</b>：經文區只顯示這些經文；有好幾處時一段一段接著顯示，點段標題可看整章。</li>
         </ul><hr/>
         目前設定值：<select id="reference_method">
             <option value="0">每次詢問</option>
@@ -107,20 +108,26 @@ export function queryReferenceAndShowAtDialogAsync(jo) {
             }
         })
     }
-    /** @param {{book: number, chap: number, verse: number}} [addr] 預設是查詢的第一節 */
-    function show_in_embed(addr = get_first_addr(jo)) {
+    /**
+     * 前往：經文區顯示這些經文 (docs/z261121c 已決定 4)
+     * - 沒給 = 整組 (浮出的「前往」、一律前往、對話框上方的「前往」)，多處就是多段模式
+     * - 給了 = 只有那一段 (對話框裡某一段位置上的「前往」)；只有一節時是整章、active 在那節 (同以前)
+     * @param {Array<{book: number, chap: number, verse: number}>} [addrs]
+     * @param {{book: number, chap: number, sec: number}} [active] 預設第一節
+     */
+    function show_in_embed(addrs = get_all_addrs(jo), active) {
+        if (!addrs?.length) return
 
         let ps = TPPageState.s
-        ps.bookIndex = addr.book
-        ps.chap = addr.chap
-        ps.sec = addr.verse // 早期「節」沒有統一用 .sec 或 .verse
+        const a0 = addrs[0]
+        // 早期「節」沒有統一用 .sec 或 .verse
+        setPassageByAddrs(addrs, active ?? { book: a0.book, chap: a0.chap, sec: a0.verse })
 
         triggerGoEventWhenPageStateAddressChange(ps);
 
         BookSelect.s.render();
         FhlLecture.s.render();
         FhlInfo.s.render(ps);
-        FhlLecture.s.selectLecture(null, null, ps.sec);
         ViewHistory.s.render();
         $(document).trigger('chapchanged') // 更新網址 hash (pushState)，alt+←/→ 才回得去
     }
@@ -178,9 +185,12 @@ export function queryReferenceAndShowAtDialogAsync(jo) {
             // 「只顯示第一個譯本」(記在 localStorage)；多譯本時才有這個選項
             const isFirstOnly = () => all.length > 1 && readFirstOnly()
             const htmlOf = () => render_reference_grid(order, byVer, isFirstOnly() ? all.slice(0, 1) : all, ps)
-            const bar = all.length > 1
+            // 「前往」= 經文區顯示這整組 (多處就是多段模式，docs/z261121c)
+            const goAll = `<button type="button" class="ref-goto-all" title="經文區顯示這些經文 (多處時一段一段接著顯示)">前往</button>`
+            const firstOnly = all.length > 1
                 ? `<label class="ref-dlg-bar"><input type="checkbox" class="ref-first-only"${isFirstOnly() ? ' checked' : ''}> 只顯示第一個譯本</label>`
                 : ''
+            const bar = `<div class="ref-dlg-top">${goAll}${firstOnly}</div>`
             const html = `<div>${bar}${htmlOf()}</div>`
             const cntVer = isFirstOnly() ? 1 : all.length
             const isSide = !(ps.show_mode == 2 || ps.show_mode == 4)
@@ -194,6 +204,7 @@ export function queryReferenceAndShowAtDialogAsync(jo) {
                 width: Math.min(window.innerWidth - 16, (isSide && cntVer > 1 ? 120 + 320 * cntVer : 560) * contentFontK()),
                 registerEventWhenShowed: dlg => {
                     applyColWidth(dlg[0])
+                    dlg.on('click', '.ref-goto-all', () => show_in_embed(order.map(([book, chap, verse]) => ({ book, chap, verse })), jo.focusAddr)) // 「上下文」開的整章：active 是被點的那節
                     dlg.on('change', '.ref-first-only', ev => {
                         writeFirstOnly(/** @type {HTMLInputElement} */ (ev.currentTarget).checked)
                         dlg.find('.ref-dlg').replaceWith(htmlOf())
@@ -219,7 +230,10 @@ export function queryReferenceAndShowAtDialogAsync(jo) {
                                     focusAddr: { book, chap, sec: verse, secEnd },
                                 }),
                             },
-                            { label: '前往', title: '經文區直接跳到這裡', onPick: () => show_in_embed({ book, chap, verse }) },
+                            {
+                                label: '前往', title: '經文區只顯示這一段 (只有一節時顯示整章)',
+                                onPick: () => show_in_embed(Array.from({ length: (secEnd ?? verse) - verse + 1 }, (_, i) => ({ book, chap, verse: verse + i }))),
+                            },
                         ])
                     })
                     focus_addr(dlg[0])
@@ -324,6 +338,15 @@ function render_reference_grid(order, byVer, versions, ps) {
     return $container[0].outerHTML
 }
 
+/**
+ * 查詢的全部位置 (照查詢順序)
+ * @param {DQueryReferenceParam} jo
+ * @returns {Array<{book: number, chap: number, verse: number}>}
+ */
+function get_all_addrs(jo) {
+    if (jo.addrs != null && jo.addrs.length > 0) return jo.addrs
+    return splitReference(jo.addrsDescription)?.[0]?.refAddresses ?? []
+}
 /**
  * @param {DQueryReferenceParam} jo 
  */

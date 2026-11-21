@@ -13,13 +13,15 @@ import { lectureVersions } from "./lectureVersions.es2023.js";
 
 // renderLectureHtml @ FhlLecture.js
 /**
+ * 取一章 (各譯本)。預設是 ps 目前那章；多段模式 (docs/z261121c) 由呼叫端指定每一章
+ * @param {{book:number; chap:number}} [at]
  * @returns {Promise<TpResultBibleText[]>}
  */
-export async function lecture_get_data_async() {
+export async function lecture_get_data_async(at) {
     /** @type {TPPageState} */
     const ps = TPPageState.s
-    const book = ps.bookIndex
-    const chap = ps.chap
+    const book = at?.book ?? ps.bookIndex
+    const chap = at?.chap ?? ps.chap
     const gb = ps.gb
 
     // 使徒教父：不是譯本，只有一種文本 (qaf.php)，不管 ps.version 選了什麼

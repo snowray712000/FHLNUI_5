@@ -3,19 +3,27 @@
  * - 釘的單位是「章」(book + chap)；sec 只是那章最後看到的節，所以釘了雅5:1，看到雅5:2，仍是同一個釘，節會跟著更新
  * - 釘住的不被「超過上限」擠掉、不被「清除記錄」清掉
  * - 資料存在歷史的每一筆 `pin: number` (釘的時間，只當「有釘」的旗標；順序不看它，釘住的之間仍照瀏覽順序)
- * @typedef {{book:number; chap:number; sec:number; pin?:number}} HistoryItem
+ * - 多段模式 (docs/z261121c) 的一筆多 `segs` (段落)；釘、去重的單位是那組段落，sec 是那組裡最後看的那節 (active)
+ * @typedef {{book:number; chap:number; sec:number; pin?:number; segs?:Segment[]}} HistoryItem
+ * @typedef {import('./passage.es2023.js').Segment} Segment
  */
+import { segsKey } from './passage.es2023.js'
 
 export const HISTORY_MAX = 24
 
-/** @param {HistoryItem} a @param {{book:number; chap:number}} b */
-const sameChap = (a, b) => a.book == b.book && a.chap == b.chap
+/**
+ * 一筆的鍵：整章模式是「章」，多段模式 (有 segs，docs/z261121c) 是「那組段落」(同範圍換 active 仍是同一筆)
+ * @param {{book:number; chap:number; segs?:Segment[]}} a
+ */
+export const historyKey = a => a.segs?.length ? `p:${segsKey(a.segs)}` : `c:${a.book}.${a.chap}`
+/** @param {HistoryItem} a @param {{book:number; chap:number; segs?:Segment[]}} b */
+const sameChap = (a, b) => historyKey(a) == historyKey(b)
 
 /**
  * 新到一個位置：同章舊的拿掉 (釘住的狀態帶過來，節更新)，放到最前面，
  * 超過上限時從最舊的「沒釘」開始丟
  * @param {HistoryItem[]} datas
- * @param {{book:number; chap:number; sec:number}} addr
+ * @param {{book:number; chap:number; sec:number; segs?:Segment[]}} addr
  * @param {number} [max]
  * @returns {HistoryItem[]}
  */
@@ -23,6 +31,7 @@ export function pushAddress(datas, addr, max = HISTORY_MAX) {
     const old = datas.find(a => sameChap(a, addr))
     /** @type {HistoryItem} */
     const item = { book: addr.book, chap: addr.chap, sec: addr.sec }
+    if (addr.segs?.length) item.segs = addr.segs.map(x => ({ book: x.book, chap: x.chap, from: x.from, to: x.to }))
     if (old?.pin) item.pin = old.pin
     const r = [item, ...datas.filter(a => !sameChap(a, addr))]
     for (let i = r.length - 1; i >= 1 && r.length > max; i--) {

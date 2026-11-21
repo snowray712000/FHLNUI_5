@@ -201,6 +201,14 @@ describe('次經 (index/apo_books.json)', () => {
         expect(BookRegistry.parseRef('友弟德傳3')).toEqual({ book: 104, chap: 3, sec: 1 })
         expect(BookRegistry.parseRef('馬一2:3')).toEqual({ book: 101, chap: 2, sec: 3 })
     })
+    it('parseRefRange：多段經文用 (範圍、整章、新舊約不管)', () => {
+        expect(BookRegistry.parseRefRange('猶滴傳1:2-4')).toEqual({ book: 104, chap: 1, from: 2, to: 4 })
+        expect(BookRegistry.parseRefRange('猶滴傳1:2')).toEqual({ book: 104, chap: 1, from: 2, to: 2 })
+        expect(BookRegistry.parseRefRange('革一2')).toEqual({ book: 201, chap: 2, from: 1, to: 8 })
+        expect(BookRegistry.parseRefRange('坡腓14')).toEqual({ book: 210, chap: 14, from: 0, to: 0 }) // 只有沒編號的段落
+        expect(BookRegistry.parseRefRange('可1:3-5')).toBeNull()
+        expect(BookRegistry.parseRefRange('不是書1:2')).toBeNull()
+    })
     it('同類別內上一卷 / 下一卷、上一章 / 下一章；不跨進 canon、af', () => {
         expect(BookRegistry.nextBook(103)).toBe(104)
         expect(BookRegistry.prevBook(101)).toBeNull()

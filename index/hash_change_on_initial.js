@@ -8,6 +8,8 @@ import { Hash_Changed } from './Hash_Changed.js'
 import { ViewHistory } from './ViewHistory.es2023.js'
 import { ViewHistoryData } from './ViewHistoryData_es2023.js'
 import { BookRegistry } from './BookRegistry.es2023.js'
+import { splitHashTail, segmentsOf } from './passage.es2023.js'
+import { refToAddrs, setPassage, clearPassage } from './PassageState.es2023.js'
 
 export async function hash_change_on_initial() {
     // - 使徒教父、次經的書卷表：選書選單、歷史記錄、hash 都要用，不管網址是什麼都先載入 (失敗只是少了那一類)
@@ -45,6 +47,7 @@ export async function hash_change_on_initial() {
     // - 使徒教父 (遺訓1:2)：不在 splitReference 的書名表裡
     const regAddr = BookRegistry.parseRef(hash2)
     if (regAddr != null) {
+        clearPassage() // 多段模式 P1 只支援新舊約
         const addr_correct = makesure_correct_address([regAddr.book, regAddr.chap, regAddr.sec])
         const ps = TPPageState.s
         ps.bookIndex = addr_correct[0]
@@ -53,7 +56,24 @@ export async function hash_change_on_initial() {
         return
     }
 
-    // hash2 = '1Pe1:2;2Pe2:1-3;啟2:1'
+    // hash2 = '1Pe1:2;2Pe2:1-3;啟2:1' 或 '可1:3-5;太2:5-7@太2:6' (@ 後面是 active)
+    // - 單節 / 整章 → 整章模式；同一章的範圍、多處 → 多段模式，經文區只顯示那些節 (docs/z261121c)
+    if (!is_old_style_hash(hash2)) {
+        const { ref, active } = splitHashTail(hash2)
+        const segs = segmentsOf(refToAddrs(ref))
+        if (segs.length > 0) {
+            const act = active == null ? null : refToAddrs(active)[0]
+            const isPassage = setPassage(segs, act == null ? undefined : { book: act.book, chap: act.chap, sec: act.verse })
+            if (!isPassage) {
+                const ps = TPPageState.s
+                const a = makesure_correct_address([ps.bookIndex, ps.chap, ps.sec])
+                ps.bookIndex = a[0]; ps.chap = a[1]; ps.sec = a[2]
+            }
+            return
+        }
+    }
+    clearPassage()
+
     // - 解析 hash (型成 addr array (後面再判斷是同書卷、同一章嗎？還是交互參照，多卷或多章))
     /** @type {number[][]}*/
     let addrs = []

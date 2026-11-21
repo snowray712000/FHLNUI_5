@@ -37,6 +37,8 @@ import { testThenDoAsync } from './testThenDo.es2023.js'
 import { change_sec_of_ps_if_address_exist_in_view_history, ViewHistoryData } from './ViewHistoryData_es2023.js'
 import { assert } from './assert_es2023.js'
 import { lecture_get_data_async } from "./lecture_get_data_async_es2023.js"
+import { currentPassage, clearPassage } from './PassageState.es2023.js'
+import { chaptersOf, segmentLabel } from './passage.es2023.js'
 import { fetchJsonAsync } from './fetchAsync.es2023.js'
 import { SearchTool } from './SearchTool.es2023.js'
 import { normalizeActiveAddr, highlightActiveRefs } from './highlightActiveRefs.es2023.js'
@@ -116,6 +118,8 @@ export class FhlLecture {
             click: e => { when_click_on_lec(e, $lecMain) },
             mouseenter: when_mouseenter_on_lec
         }, '.lec');
+        // 多段模式的段標題 (可1:3-5)：點了看那一整章，離開多段模式 (docs/z261121c)
+        $lecMain.on('click', '.passage-seg-head', e => when_click_passage_head(e))
         // 點到格子 (.paragraph) 的空白處也算點到某一節：
         // 格子裡只有一節 (分節模式) 就是那一節；
         // 一格多節 (分段模式) 取離點擊位置最近的那一節 (看每節每一行的方框)
@@ -259,7 +263,9 @@ export class FhlLecture {
     selectLecture(book, chap, sec) {
         var that = this.dom;
         that.find('.lec').removeClass('selected');
-        var obj = that.find('.lec' + '[sec="' + sec + '"]');
+        // 多段模式一次有好幾章，同一個節號可能出現在不同章：有給書、章就一起比
+        const bc = (book != null ? `[book="${book}"]` : '') + (chap != null ? `[chap="${chap}"]` : '')
+        var obj = that.find('.lec' + bc + '[sec="' + sec + '"]');
         if (obj) {
             obj.addClass('selected');
             if (obj.position()) {
@@ -287,9 +293,69 @@ export class FhlLecture {
  * @param {FhlLecture} that
  */
 async function renderLectureHtml(that) {
+    const segs = currentPassage()
+    if (segs != null) {
+        await renderPassageHtml(that, segs)
+        return
+    }
+    $('#fhlLecture').removeClass('is-passage')
     let rspArr = await lecture_get_data_async()
     when_query_bibletext_complete(that, rspArr)
     return
+
+    /**
+     * 多段模式 (docs/z261121c)：每一段各自 render (同一套 FhlLecture_render_core，4 種 mode 都有)，前面加段標題列
+     * - 涉及的每一章只取一次資料，再照段篩出要的節
+     * - 地圖照片 (sobj.php 一章)：每段用那一章的地名
+     * @param {FhlLecture} that
+     * @param {import('./passage.es2023.js').Segment[]} segs
+     */
+    async function renderPassageHtml(that, segs) {
+        const ps = TPPageState.s
+        const chaps = chaptersOf(segs)
+        const datas = await Promise.all(chaps.map(([book, chap]) => lecture_get_data_async({ book, chap })))
+        const byChap = new Map(chaps.map(([book, chap], i) => {
+            const arr = datas[i]
+            rspArr_fixed_for_recover_version(arr)
+            return [`${book}.${chap}`, sortBibleVersion(arr, ps)]
+        }))
+        // 段落多了以後使用者可能已經跳走 (又點了別的)：以目前的為準
+        if (currentPassage() !== segs) return
+
+        const first = byChap.get(`${segs[0].book}.${segs[0].chap}`)
+        showhide_chapNext_Back_Arrow_Button()
+        render_titles(first)
+
+        const mode = ps.show_mode
+        const $all = $("<div id='lecMain'></div>")
+        for (const seg of segs) {
+            const arr = byChap.get(`${seg.book}.${seg.chap}`).map(r => ({
+                ...r, record: r.record.filter(a => a.sec >= seg.from && a.sec <= seg.to),
+            }))
+            const label = segmentLabel(seg, b => BookRegistry.nameShort(b, ps.gb == 1), (b, c) => BookRegistry.countVerse(b, c))
+            $('<div class="passage-seg-head">')
+                .attr({ 'data-book': seg.book, 'data-chap': seg.chap, 'data-sec': seg.from, title: gbText('看整章') })
+                .text(label)
+                .appendTo($all)
+            const $c = await FhlLecture_render_core(arr, mode)
+            // 地圖照片：用這一段那一章的地名 (sobj.php 一章一次)
+            if ((ps.ispos || ps.ispho) && BookRegistry.isCanon(seg.book)) await render_pos_and_pho($c, { book: seg.book, chap: seg.chap })
+            $all.append($c.children())
+        }
+        ps.sn_stastic = get_sn_stastic(first, $all)
+
+        that.$lecture.find('#lecMain').first().html($all.html()).attr('mode', mode)
+        $('#lecMain').css({ 'padding': '' })
+        $('#fhlLecture').addClass('is-passage')
+
+        render_copyright(lectureVersions(ps))
+        setCSS(lectureVersions(ps).length, ps)
+        LecColWidth.s.apply()
+        setFont()
+        that.selectLecture(ps.bookIndex, ps.chap, ps.sec)
+        render_footer(that)
+        that.registerEvents(ps)
+    }
 
     /**
      * @param {FhlLecture} that
@@ -335,7 +401,7 @@ async function renderLectureHtml(that) {
         setFont();
 
         // 清除 「暗黃色」目前選擇，並且將目前 選擇的節，設為「暗黃色」，並且將 scroll 到目前那一節
-        that.selectLecture(null, null, ps.sec);
+        that.selectLecture(ps.bookIndex, ps.chap, ps.sec);
 
         // 加入 注腳 2016.08
         render_footer(that);
@@ -374,7 +440,10 @@ async function renderLectureHtml(that) {
         that.$lecMain.find('.lec').each(function (a1, a2) {
             var ver = $(a2).attr('ver');
             $(this).find('.verseContent').each(function (aa1, aa2) {
-                aa2.innerHTML = aa2.innerHTML.replace(/【(\d+)】/g, "<span class=ft ft=$1 ver='" + ver + "' chap=" + ps.chap + " book='" + book + "'>【$1】</span>");
+                // 多段模式一次有好幾章：用這一節自己的書、章
+                const chapOf = $(a2).attr('chap') ?? ps.chap
+                const bookOf = $(a2).attr('book') ?? book
+                aa2.innerHTML = aa2.innerHTML.replace(/【(\d+)】/g, "<span class=ft ft=$1 ver='" + ver + "' chap=" + chapOf + " book='" + bookOf + "'>【$1】</span>");
             });
 
             //if ( ver == 'fhlwh')
@@ -418,11 +487,15 @@ async function renderLectureHtml(that) {
             dtitle.append($name);
         }
     }
-    async function render_pos_and_pho($htmlContent) {
+    /**
+     * @param {JQuery<HTMLElement>} $htmlContent 直接改它的 .verseContent
+     * @param {{book:number; chap:number}} [at] 哪一章的地名 (預設 ps 目前那章；多段模式一段一段給)
+     */
+    async function render_pos_and_pho($htmlContent, at) {
         let htmlContent = $htmlContent.html() // sobj.php 失敗時，至少顯示經文
         const ps = TPPageState.s
-        const engs = BibleConstantHelper.getBookNameArrayEnglishNormal()[ps.bookIndex - 1];
-        var url2 = "sobj.php?engs=" + engs + "&chap=" + ps.chap;
+        const engs = BibleConstantHelper.getBookNameArrayEnglishNormal()[(at?.book ?? ps.bookIndex) - 1];
+        var url2 = "sobj.php?engs=" + engs + "&chap=" + (at?.chap ?? ps.chap);
         if (ps.gb == 1)
             url2 += "&gb=1";
         await fhl.json_api_text(url2, function (aa1, aa2) {
@@ -666,6 +739,7 @@ function when_click_chapback(e) {
     /** @type {TPPageState} */
     let ps = TPPageState.s
     assert(ps.bookIndex != null, 'bookIndex not in pageState')
+    clearPassage() // 多段模式：以 active 那一章為準，跳前 / 後一章並回到整章模式 (docs/z261121c)
 
     // chap 0 是注釋的「書卷背景」，以按下去之前的章為準
     const chapNow = ps.chap == 0 ? ps.commentBackgroundChap : ps.chap
@@ -693,6 +767,7 @@ function when_click_chapnext(e) {
     /** @type {TPPageState} */
     let ps = TPPageState.s
     assert(ps.bookIndex != null, 'bookIndex not in pageState')
+    clearPassage() // 多段模式：以 active 那一章為準，跳前 / 後一章並回到整章模式 (docs/z261121c)
 
     const chapNow = ps.chap == 0 ? ps.commentBackgroundChap : ps.chap
     const to = BookRegistry.nextChap(ps.bookIndex, chapNow)
@@ -714,6 +789,23 @@ function when_click_chapnext(e) {
     e.stopPropagation();
 
     $(document).trigger('chapchanged');
+}
+/**
+ * 多段模式的段標題被點：看那一整章 (active 在這章就留在原節，否則是這段第一節)
+ * @param {Event} e
+ */
+function when_click_passage_head(e) {
+    const ps = TPPageState.s
+    const $h = $(e.currentTarget)
+    const book = +$h.attr('data-book'), chap = +$h.attr('data-chap'), sec = +$h.attr('data-sec')
+    const isSameChap = +ps.bookIndex == book && +ps.chap == chap
+    clearPassage()
+    ps.bookIndex = book
+    ps.chap = chap
+    if (!isSameChap) ps.sec = sec
+    triggerGoEventWhenPageStateAddressChange(ps)
+    render4()
+    $(document).trigger('chapchanged')
 }
 /**
  * @param {Event} e
@@ -771,12 +863,15 @@ function when_click_on_lec(e, $lecMain) {
     var oldsec = ps.sec
     var oldchap = ps.chap
 
+    var oldbook = ps.bookIndex
     ps.sec = parseInt($this.attr('sec'));
     ps.chap = parseInt($this.attr('chap'));
+    const bookAttr = parseInt($this.attr('book')) // 多段模式可能跨書 (docs/z261121c)
+    if (bookAttr > 0) ps.bookIndex = bookAttr
 
     // selected class 處理
     const alllec = $lecMain.find('.lec');
-    alllec.removeClass('selected').filter(`[sec=${ps.sec}]`).addClass("selected"); // 先移除所有的選擇，再加入
+    alllec.removeClass('selected').filter(`[book=${ps.bookIndex}][chap=${ps.chap}][sec=${ps.sec}]`).addClass("selected"); // 先移除所有的選擇，再加入
 
 
     triggerGoEventWhenPageStateAddressChange(ps);
@@ -786,7 +881,7 @@ function when_click_on_lec(e, $lecMain) {
     assert(ps?.bookIndex != null)
 
     // 2017.08
-    if (oldsec != ps.sec || oldchap != ps.chap)
+    if (oldsec != ps.sec || oldchap != ps.chap || oldbook != ps.bookIndex)
         $(document).trigger('secchanged')
 }
 /**
