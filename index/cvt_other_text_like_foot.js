@@ -88,6 +88,7 @@ export function text_like_foot(dtexts_with_addr, version) {
                             chap: chap,
                             verse: sec,
                         };
+                        // 注腳內容裡可能有 SN (詩110:3)，留著 <WH…I></WH…I> 配對，之後 cvt_others 的 parseFootContents 會跟內文一樣解析成 SN (docs 7.7.8.2)
                         r4.foot.footContent = [{ w: it3.exec[1] }];
                     }
                     

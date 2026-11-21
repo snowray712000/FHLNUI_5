@@ -101,6 +101,9 @@ function cvt_one(record_with_addr, version, opt = {}) {
         add_sn_text(dtexts_with_addr, version);
     }
 
+    // - 和合本2010 注腳內容 (text_like_foot) 也要解析：裡面可能有 SN (詩110:3)，跟內文一樣顯示 / 隱藏 (docs 7.7.8.2)
+    if (version === 'rcuv') parseFootContents(dtexts_with_addr[3], version);
+
     // - 新約原文 fhlnt：哨兵換成差異標籤 [u6,w:字][u4,u5:字] (跟原文分頁的「UBS 差異」設定)
     if (version === FHLNT) dtexts_with_addr[3] = expandFhlntLabels(dtexts_with_addr[3], fhlntSlots, getUbsView());
 
@@ -157,6 +160,18 @@ function cleanChdc(dtexts_with_addr) {
  * SN 標記的文字 <2250> 變 <G2250> (就地修改)
  * @param {DText[]} dtexts
  */
+/** 把 foot.footContent (原始 html 字串的 DText) 解析成 DText，並附上 SN */
+function parseFootContents(dtexts, version) {
+    for (const dt of dtexts) {
+        if (dt.children != null) parseFootContents(dt.children, version);
+        const fc = dt.foot?.footContent;
+        if (!Array.isArray(fc) || !fc.some(a => a.w != null)) continue;
+        const tmp = [0, 0, 0, fc];
+        doUsingDOMParsor(tmp);
+        dt.foot.footContent = attach_sn_text(tmp[3], version);
+    }
+}
+
 function add_tp_to_sn_label(dtexts) {
     for (const dt of dtexts) {
         if (dt.children != null) add_tp_to_sn_label(dt.children);
