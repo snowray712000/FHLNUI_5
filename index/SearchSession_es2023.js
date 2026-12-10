@@ -5,6 +5,7 @@ import { qsubAsync, APO_VERSION } from './qsubAsync.es2023.js'
 import { apoVersionsOf } from './lectureVersions.es2023.js'
 import { scopeHasGroup } from './SearchScope.es2023.js'
 import { searchBookGroups } from './searchBookGroups.es2023.js'
+import { BibleConstantHelper } from './BibleConstantHelper.es2023.js'
 import { SEARCH_CORPORA, isExternalVerse } from './searchCorpora.es2023.js'
 
 /**
@@ -93,6 +94,9 @@ export class SearchSession {
         const names = [...fhl.g_book_all, ...fhl.g_book_allGb].flatMap(a1 => [a1[2], a1[3]])
         names.sort((a, b) => b.length - a.length) // 長的先比對，例 約壹 優先於 約
         if (names.some(na => keyword.startsWith(na) && /^\s*\d/.test(keyword.slice(na.length)))) return 'reference'
+        // 約翰壹書、馬太… 等別名 (不在 g_book_all) 也算
+        const m = /^[^\d\s]+/.exec(keyword)
+        if (m != null && BibleConstantHelper.getBookId(m[0].toLowerCase()) != -1 && /^\s*\d/.test(keyword.slice(m[0].length))) return 'reference'
         return 'keyword'
     }
 

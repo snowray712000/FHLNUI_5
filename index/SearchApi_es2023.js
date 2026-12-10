@@ -3,6 +3,7 @@ import { qsbVersionOf } from './qsbVersion.es2023.js'
 import { greekToFhlCode } from './greekToFhlCode.es2023.js'
 import { hebSearchRegex, isHebrewKeyword } from './hebCode.es2023.js'
 import { Bible_bhs_code_json } from './Bible_bhs_code_json.es2023.js'
+import { BibleConstantHelper } from './BibleConstantHelper.es2023.js'
 
 /**
  * ### 搜尋用到的 api：se.php (找出在哪幾節)、qsb.php (取經文)
@@ -217,6 +218,26 @@ export function searchSnAsync(sn, isOld, signal) {
     return searchIndexAsync({ orig: range, RANGE: range, q: sn }, signal)
 }
 
+let regFullBookName = null
+/**
+ * qsb.php 只認簡稱 (彼前2:10)，完整書名 (彼得前書2:10、約翰壹書) 會查不到：送出前換成簡稱
+ * @param {string} qstr
+ * @param {0|1} [gb]
+ */
+export function normalizeBookNamesInQstr(qstr, gb) {
+    if (regFullBookName == null) {
+        const map = BibleConstantHelper.getMapName2Id()
+        const names = Object.keys(map).filter(na => map[na] <= 66 && na.length >= 2 && /[^\x00-\x7f]/.test(na))
+        names.sort((a, b) => b.length - a.length) // 長的先比對，例 約翰福音 優先於 約翰
+        regFullBookName = new RegExp(names.map(na => na.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gi')
+    }
+    const list = gb == 1 ? fhl.g_book_allGb : fhl.g_book_all
+    return qstr.replace(regFullBookName, na => {
+        const id = BibleConstantHelper.getBookId(na.toLowerCase())
+        return id == -1 ? na : list[id - 1][2]
+    })
+}
+
 /**
  * 以 qsb.php 取經文
  * @param {string} qstr 例 `雅 1:2,9;來 3:2`，不含 # 與 |
@@ -225,6 +246,7 @@ export function searchSnAsync(sn, isOld, signal) {
  * @returns {Promise<SearchText[]>}
  */
 export async function queryQsbAsync(qstr, opt, signal) {
+    qstr = normalizeBookNamesInQstr(qstr, opt.gb)
     const body = new URLSearchParams({
         version: qsbVersionOf(opt.version), engs: opt.engs ?? 'Gen', strong: opt.strong, gb: opt.gb, qstr, // fhlnt → gnt6 (docs/z261112a)
     })
