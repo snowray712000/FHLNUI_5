@@ -350,10 +350,26 @@
         cbClosed(jo)
       },
       open: function () {
+        addOkButton()
         setWidthHeightAsync()
         initSelectsAndOffensWhenOpen()
         cbOpened()
         return
+        /** 標題列左上的「確定」(關閉就是確定，但 x 看不出來) */
+        function addOkButton() {
+          var bar$ = dlg$.dialog('widget').find('.ui-dialog-titlebar')
+          if (bar$.children('.bvd-ok').length > 0) { return }
+          $('<button>', { type: 'button', class: 'bvd-ok', text: '確定', title: '確定並關閉' })
+            .on('click', function () { dlg$.dialog('close') })
+            .prependTo(bar$)
+          // 清空鈕：觸發原本的 .group-help (綁定與邏輯不變，div 本身用 css 隱藏)
+          var ok$ = bar$.children('.bvd-ok')
+          ;[['清空選擇', '.selecteds', '清空已選取的譯本'], ['清空組', '.sets', '清空 Sets (釘住的保留)']].forEach(([text, box, title]) => {
+            $('<button>', { type: 'button', class: 'bvd-clear', text, title })
+              .on('click', function () { dlg$.find(box).children('.group-help').trigger('click') })
+              .insertAfter(bar$.children('.bvd-ok, .bvd-clear').last())
+          })
+        }
         function setWidthHeightAsync() {
           setTimeout(() => {
             var cy = $(window).height()

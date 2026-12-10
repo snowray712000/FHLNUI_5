@@ -2280,29 +2280,43 @@ body.parsing-split-resizing, body.parsing-split-resizing * { cursor: row-resize 
 #bible-version-dialog .selecteds,
 #bible-version-dialog .offens,
 #bible-version-dialog .sets {
-    padding-right: calc(var(--gh-w) + 8px);
     min-height: max(2.5rem, var(--touch-min, 0px)) !important; /* 蓋過 html 內嵌的 min-height: 2.5rem */
 }
 /* 介面基準字 12pt (與 --ui-k 的 12pt 基準相同)，做成有邊框的按鈕外觀，看得出可以按 */
-#bible-version-dialog div.group-help { /* div. 提高優先權：對話框自己的 min.css 較晚載入，同優先權會蓋掉 right / top / font-size */
-    right: 4px;
-    top: 4px;
-    width: var(--gh-w);
-    box-sizing: border-box;
-    min-height: var(--touch-min, 0px);
-    padding: 0.3em 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+#bible-version-dialog div.group-help { display: none; } /* 清空改由標題列的按鈕觸發 (綁定仍在這幾個 div 上) */
+#bible-version-dialog div.group-help:hover { background: var(--pressed-bg); }
+/* 有這些按鈕的標題列改 flex 垂直置中 (關閉鈕是 absolute，不受影響)；標題文字吃掉剩餘寬度 */
+.ui-dialog-titlebar:has(.bvd-ok) { display: flex; align-items: center; }
+.ui-dialog-titlebar:has(.bvd-ok) > .ui-dialog-title { float: none; flex: 1 1 0; width: auto; min-width: 0; }
+/* 標題列的「清空選擇」「清空組」：次要按鈕 */
+.ui-dialog-titlebar .bvd-clear {
+    flex: none;
+    margin-right: 0.5em;
+    padding: 0 0.6em;
     font-size: calc(12pt * var(--ui-k, 1));
     line-height: 1.2;
+    margin-block: -0.35em; /* 浮動元素會被 clearfix 算進標題列高度；負的上下邊界讓按鈕不撐高標題列 */
     color: var(--fg);
+    background: var(--btn-bg);
     border: 1px solid var(--line-strong);
     border-radius: 4px;
-    background: var(--btn-bg);
-    text-decoration: none;
+    cursor: pointer;
 }
-#bible-version-dialog div.group-help:hover { background: var(--pressed-bg); }
+.ui-dialog-titlebar .bvd-clear:hover { background: var(--pressed-bg); }
+/* 標題列左上的「確定」 */
+.ui-dialog-titlebar .bvd-ok {
+    flex: none;
+    margin-right: 0.5em;
+    padding: 0 0.8em;
+    font-size: calc(12pt * var(--ui-k, 1));
+    line-height: 1.2;
+    margin-block: -0.35em; /* 浮動元素會被 clearfix 算進標題列高度；負的上下邊界讓按鈕不撐高標題列 */
+    color: var(--fg-on-accent);
+    background: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    cursor: pointer;
+}
 /* 📌：同字典的 .fn-sn-pin，淡 = 沒釘，亮 = 釘住 */
 #bible-version-dialog .vpin {
     cursor: pointer;
