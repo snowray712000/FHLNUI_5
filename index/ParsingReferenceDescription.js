@@ -168,7 +168,8 @@ export class ParsingReferenceDescription {
                 }
                 cur = BibleConstantHelper.getBookId(it.w.trim().toLowerCase());
                 assert(cur != -1, `無法辨識的書卷名稱：「${it.w}」`);
-                curDes = it.w;
+                // 書卷名不放進描述：「太 27」(整章) 的 27 要能單獨通過 GetAddresses 的 ^\d+$
+                curDes = '';
             }
         }
         if (curDes.length !== 0) {

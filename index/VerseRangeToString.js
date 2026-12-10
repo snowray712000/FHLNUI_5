@@ -35,7 +35,7 @@ export class VerseRangeToString {
         return BibleConstantHelper.getCountVerseOfChap(book, chap);
     }
     getChapCount(book) {
-        return BibleConstantHelper.getCountChap(book);
+        return BibleConstantHelper.getCountChapOfBook(book);
     }
 
     getDescriptionEachBook(arg, lang) {

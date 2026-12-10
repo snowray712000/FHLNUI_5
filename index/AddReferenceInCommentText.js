@@ -99,7 +99,8 @@ export const setRefScriptation = (arr, addr) => {
     if (item?.isRef == 1) {
       try {
         // remove leading '#' and trailing '|' then split by '、' and join with ';'
-        const cleaned = (item.w ?? '').replace(/#|\|/g, '');
+        // 和合本2010 等用全形逗號 (約 18:15-18，25-27)，VerseRange 只認半形
+        const cleaned = (item.w ?? '').replace(/#|\|/g, '').replace(/，/g, ',').replace(/；/g, ';');
         const parts = cleaned.split(/、/);
         const joined = parts.join(';');
         // VerseRange.fD is expected to return an object with toStringChineseShort / toStringChineseGBShort
