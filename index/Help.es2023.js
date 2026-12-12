@@ -70,7 +70,7 @@ export class Help {
         this.dom.on('click', async () => {
             let html
             try {
-                html = `<div class="markdown-body">${await renderGuideAsync()}</div>`
+                html = `<div class="markdown-body guide-body">${await renderGuideAsync()}</div>`
             } catch (ex) {
                 console.error(ex)
                 html = `<div>說明載入失敗，請稍後再試。(${ex.message})</div>`

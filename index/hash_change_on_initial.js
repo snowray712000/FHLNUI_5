@@ -9,7 +9,8 @@ import { ViewHistory } from './ViewHistory.es2023.js'
 import { ViewHistoryData } from './ViewHistoryData_es2023.js'
 import { BookRegistry } from './BookRegistry.es2023.js'
 import { splitHashTail, segmentsOf } from './passage.es2023.js'
-import { refToAddrs, setPassage, clearPassage } from './PassageState.es2023.js'
+import { refToAddrs, setPassage, clearPassage, hashTailOfPs } from './PassageState.es2023.js'
+import { splitHashQuery, resolveVersions, verEntriesOf, queryOnlyOf } from './hashQuery.es2023.js'
 
 export async function hash_change_on_initial() {
     // - 使徒教父、次經的書卷表：選書選單、歷史記錄、hash 都要用，不管網址是什麼都先載入 (失敗只是少了那一類)
@@ -17,6 +18,14 @@ export async function hash_change_on_initial() {
         BookRegistry.loadAfAsync().catch(e => console.warn('使徒教父書卷表載入失敗', e)),
         BookRegistry.loadApoAsync().catch(e => console.warn('次經書卷表載入失敗', e)),
     ])
+
+    // - 只有參數、沒有經文：#/?ver=ESV → 經文留在原位置，只套參數 (docs/z261212c)
+    const qOnly = queryOnlyOf(decode_hash(location.hash))
+    if (qOnly != null) {
+        apply_hash_versions(splitHashQuery(qOnly).vers, TPPageState.s.bookIndex)
+        history.replaceState(null, '', `#/bible/${hashTailOfPs()}`) // 網址列改回目前位置 (replaceState 不觸發 hashchange)
+        return
+    }
 
     // - 有 `#/bible/` 開頭才處理
     if (!location.hash.startsWith('#/bible/')) {
@@ -44,6 +53,16 @@ export async function hash_change_on_initial() {
     // - 彼前1:21 會變成 %E5%BD%BC%E5%89%8D1:21
     hash2 = decode_hash(hash2) // "/bible/彼前1:21" 會變成 "/bible/%E5%BD%BC%E5%89%8D1:21"
 
+    // - 附帶的譯本：可15:2_和合本2010、可15:2?ver=和合本,ESV (docs/z261212c)。經文位置定了再套 (原文 要看新舊約)
+    const query = splitHashQuery(hash2)
+    hash2 = query.ref
+    const applyVers = book => apply_hash_versions(query.vers, book)
+    // - 譯本只用一次：網址列拿掉 _譯本 / ver=，免得之後換了譯本、重新整理又被網址蓋回去 (replaceState 不觸發 hashchange)
+    if (query.vers.length > 0) {
+        const rest = Object.entries(query.params).filter(([k]) => k != 'ver').map(([k, v]) => `${k}=${v}`).join('&')
+        history.replaceState(null, '', `#/bible/${query.ref}${rest ? '?' + rest : ''}`)
+    }
+
     // - 使徒教父 (遺訓1:2)：不在 splitReference 的書名表裡
     const regAddr = BookRegistry.parseRef(hash2)
     if (regAddr != null) {
@@ -53,6 +72,7 @@ export async function hash_change_on_initial() {
         ps.bookIndex = addr_correct[0]
         ps.chap = addr_correct[1]
         ps.sec = addr_correct[2]
+        applyVers(ps.bookIndex)
         return
     }
 
@@ -69,6 +89,7 @@ export async function hash_change_on_initial() {
                 const a = makesure_correct_address([ps.bookIndex, ps.chap, ps.sec])
                 ps.bookIndex = a[0]; ps.chap = a[1]; ps.sec = a[2]
             }
+            applyVers(segs[0].book)
             return
         }
     }
@@ -108,9 +129,30 @@ export async function hash_change_on_initial() {
         ps.bookIndex = addr_correct[0]
         ps.chap = addr_correct[1]
         ps.sec = addr_correct[2]
+        applyVers(ps.bookIndex)
     } else {
+        applyVers(addrs[0]?.[0] ?? TPPageState.s.bookIndex)
         await show_in_dialog(addrs)
     }
+}
+/**
+ * 網址指定的譯本 → ps.version (取代目前的選擇並存起來，同譯本選擇對話框按確定)；不認得的略過，全不認得就不動
+ * @param {string[]} names
+ * @param {number} book
+ */
+function apply_hash_versions(names, book) {
+    if (names.length == 0) return
+    const abv = window.abvphp
+    const dicts = abv ? [abv.g_bibleversions, abv.g_bibleversionsGb] : []
+    const vers = resolveVersions(names, book, verEntriesOf(dicts, ['ubs4', 'ubs5'])) // ubs4/5 後端沒資料表 (docs/z261212a)
+    if (vers.length == 0) {
+        console.warn('網址指定的譯本都不認得', names)
+        return
+    }
+    const ps = TPPageState.s
+    if (vers.length == ps.version.length && vers.every((v, i) => v == ps.version[i])) return
+    ps.version = vers
+    ps.saveToLocalStorage()
 }
 function decode_hash(s) {
     let decoded;

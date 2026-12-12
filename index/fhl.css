@@ -2395,6 +2395,8 @@ body.parsing-split-resizing, body.parsing-split-resizing * { cursor: row-resize 
 .intro-help-body { font-size: calc(12pt * var(--ui-k, 1)); }
 /* 說明的主題字「這是什麼」「什麼時候用」「怎麼用」「注意」(IntroHelp markHelpTopics、信望愛資源)：紫色，同經文的小標 (.isTitle1) */
 .help-topic { color: var(--title1-fg); }
+/* 說明的標題 (md 的 # ## ###)：同樣紫色。使用說明 (Help.es2023.js .guide-body) 與各 ? 說明 (.intro-help-body)；兩個 class 疊起來才贏過 github-markdown-css 的 .markdown-body h1 */
+.markdown-body:is(.guide-body, .intro-help-body) :is(h1, h2, h3, h4) { color: var(--title1-fg); }
 .intro-help-wide { max-width: 60em; margin: 0 auto; } /* 視窗幾乎滿版時，文字欄限寬置中才好讀 */
 .intro-help-body details > summary { cursor: pointer; font-weight: bold; margin: 0.6em 0 0.3em; color: var(--brand-fg); } /* 紫色 (同 ? 按鈕)，一眼看出可以點開 */
 /* 對話框標題列裡的 ? (SN 篩選顯示)：標題文字與 ? 垂直置中對齊 (vertical-align: middle 對中文字會偏低) */
