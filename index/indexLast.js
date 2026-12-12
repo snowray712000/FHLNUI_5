@@ -6,6 +6,7 @@
 
 // ES module（原本由 index.js 以 ijnjs 下載成文字後 eval）。由 index.js 在頁面骨架插入後呼叫。
 import { hashTailOfPs } from './PassageState.es2023.js'
+import { isMajorVersion } from './appVersionMajor.es2023.js'
 
 export function runIndexLast() {
   // 原本還有 doLast2~5：從 ijnjs 快取 eval 各元件，清單都已註解成空陣列（元件改成 es2023 module），已移除
@@ -101,9 +102,10 @@ function doLast1() {
                   return; // 等待下載時又開了一次
                 }
                 for (var it of dataList) {
-                  r4.append($(gHtml(it)));
+                  // 詳細變更 (x.偶數.y、四段小版本、4 以前) 預設隱藏，標題列「詳細變更」打勾才顯示
+                  $(gHtml(it)).toggleClass('ver-detail', !isMajorVersion(it.na)).appendTo(r4);
                 }
-                r4.children(":odd").addClass("odd")
+                applyDetail()
 
                 return;
                 async function getDataListAsync() {
@@ -241,6 +243,26 @@ function doLast1() {
           // 開啟時 jQuery UI 預設 focus 內容裡第一個 tabbable (頂端的連結)，會把內容捲到最上面。
           // 改成 focus 視窗本身 (Esc 仍可關閉；連結仍可用 Tab 走到)，就不會動到捲動位置
           r3.dialog('instance')._focusTabbable = function () { this.uiDialog.trigger('focus') }
+
+          // 標題列「詳細變更」：預設只顯示主要變更 (4 以後的 x.奇數.y)，打勾全部顯示；記在 localStorage
+          var kDetail = 'fhlVerInfoDetail'
+          var detail$ = $('<label class="vi-detail" title="打勾：也顯示小版本 (x.偶數.y、7.7.2.5 這類) 與 4 以前的版本"><input type="checkbox"> 詳細變更</label>')
+          detail$.find('input').prop('checked', localStorage.getItem(kDetail) === '1').on('change', function () {
+            localStorage.setItem(kDetail, this.checked ? '1' : '0')
+            applyDetail()
+          })
+          // 在標題列按下不要觸發拖曳
+          detail$.on('mousedown touchstart', e => e.stopPropagation())
+          r3.closest('.ui-dialog').find('.ui-dialog-titlebar').addClass('vi-titlebar')
+            .children('.ui-dialog-title').after(detail$)
+
+          function applyDetail() {
+            var show = detail$.find('input').prop('checked')
+            var r4 = r3.find('.contents')
+            r4.children('.ver-detail').prop('hidden', !show)
+            // 斑馬紋只算看得到的
+            r4.children().removeClass('odd').not('[hidden]').filter(':odd').addClass('odd')
+          }
           $(r1).click(() => {
             r3.dialog("open")
           })

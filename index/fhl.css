@@ -2334,6 +2334,19 @@ body.parsing-split-resizing, body.parsing-split-resizing * { cursor: row-resize 
 }
 .ui-dialog-titlebar .dlg-share-md { margin-right: 1.8em; } /* 關閉鈕是 absolute，留位置 */
 .ui-dialog-titlebar .dlg-share:hover { background: var(--pressed-bg); }
+/* 版本更新資訊標題列的「詳細變更」勾選 (indexLast.js addVersionInfosDialog)：放在關閉鈕左邊 */
+.ui-dialog-titlebar.vi-titlebar { display: flex; align-items: center; }
+.ui-dialog-titlebar.vi-titlebar > .ui-dialog-title { float: none; flex: 1 1 0; width: auto; min-width: 0; }
+.ui-dialog-titlebar .vi-detail {
+    flex: none;
+    margin: -0.35em 1.8em -0.35em 0.5em; /* 右邊讓出 absolute 的關閉鈕 */
+    font-size: calc(12pt * var(--ui-k, 1));
+    font-weight: normal;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+}
+.ui-dialog-titlebar .vi-detail input { vertical-align: middle; cursor: pointer; }
 /* 📌：同字典的 .fn-sn-pin，淡 = 沒釘，亮 = 釘住 */
 #bible-version-dialog .vpin {
     cursor: pointer;
