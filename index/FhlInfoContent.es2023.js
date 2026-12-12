@@ -1,3 +1,4 @@
+import { showAiBot, hideAiBot } from './AiBotFrame.es2023.js'
 import { BookRegistry } from './BookRegistry.es2023.js'
 import { canonVersions } from './lectureVersions.es2023.js'
 import { splitReference } from './splitReference.es2023.js'
@@ -278,6 +279,7 @@ export class FhlInfoContent {
         if (dom == null) dom = this.dom
 
         var that = this;
+        if (ps.titleId !== "fhlAiBot") hideAiBot() // AI助手 的 iframe 常駐，只隱藏
         if (fhlmap_titleId_prev === "fhlInfoMap" && ps.titleId !== "fhlInfoMap")
             fhlmap_dispose() // 地圖留下的 leaflet 事件會讓其它分頁無法捲動
 
@@ -325,6 +327,11 @@ export class FhlInfoContent {
                 break;
             case "fhlSnBranch":
                 SnBranchRender.s.render(ps)
+                break
+            case "fhlAiBot":
+                // 信望愛 AI 聖經助手 (iframe 嵌入，任何書卷都能用)
+                $(dom).empty()
+                showAiBot()
                 break
             case "fhlAi":
                 lazyAi.run(ps.titleId, m => m.ai_render_tools())

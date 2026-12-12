@@ -173,6 +173,7 @@ export class FhlInfoTitle {
                 { "name": "地図", "id": "fhlInfoMap" },
                 { "name": "树状图", "id": "fhlSnBranch" },
                 { "name": "AI", "id": "fhlAi" },
+                { "name": "AI助手", "id": "fhlAiBot" },
             ];
         } else {
             this.title = [
@@ -186,6 +187,7 @@ export class FhlInfoTitle {
                 { "name": "地圖", "id": "fhlInfoMap" },
                 { "name": "樹狀圖", "id": "fhlSnBranch" },
                 { "name": "AI", "id": "fhlAi" },
+                { "name": "AI助手", "id": "fhlAiBot" },
             ];
         }
     }

@@ -3043,3 +3043,17 @@ body.lec-col-resizing, body.lec-col-resizing * {
     .vh-pop-pin { padding: 0 14px 0 10px; opacity: 0.4; }
     .vh-pop-item.pinned .vh-pop-pin { opacity: 1; }
 }
+
+/* AI助手 分頁 (docs/z261212b)：iframe 常駐在 #fhlInfo，蓋在 #fhlInfoContent 同一塊位置 */
+#fhlInfo > iframe.aibot-frame {
+  position: absolute;
+  top: var(--bar-h);
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: calc(100% - var(--bar-h));
+  border: 0;
+  background-color: var(--surface2-bg);
+  z-index: 1;
+}
+#fhlInfo > iframe.aibot-frame[hidden] { display: none; }

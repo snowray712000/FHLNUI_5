@@ -3,7 +3,7 @@ import { BibleConstant } from "./BibleConstant.es2023.js";
 import { BibleConstantHelper } from "./BibleConstantHelper.es2023.js";
 import { updateInstanceFromDict } from "./updateInstanceFromDict_es2023.js";
 /**
-* @typedef {"fhlInfoParsing"|"fhlInfoComment"|"fhlInfoPreach"|"fhlInfoTsk"|"fhlInfoOb"|"fhlInfoAudio"|"fhlInfoMap"|"fhlSnBranch"} TPFhlTitleId
+* @typedef {"fhlInfoParsing"|"fhlInfoComment"|"fhlInfoPreach"|"fhlInfoTsk"|"fhlInfoOb"|"fhlInfoAudio"|"fhlInfoMap"|"fhlSnBranch"|"fhlAi"|"fhlAiBot"} TPFhlTitleId
 */
 
 export class TPPageState {
