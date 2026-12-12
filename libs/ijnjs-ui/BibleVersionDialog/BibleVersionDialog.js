@@ -97,6 +97,9 @@
             { na: 'fhlwh', od: 3 }, // 新約原文1993 (UBS4 + 韋式)，abvphp.renamedVersions 改的名；之後隱藏 (P4)
             { na: 'lxx', od: 5 },
             { na: 'gnt6', od: 7 },
+            // ubs5 / ubs4 (uiabv.php 2026-12 新列) 暫時隱藏：qsb.php 沒有這兩張表 (Fail:select … from ubs4)。後端好了：取消下面兩行註解，並從 ignore_nas 移除
+            // { na: 'ubs5', od: 8 },
+            // { na: 'ubs4', od: 9 },
           ]
         },
         {
@@ -223,7 +226,7 @@
      * 有說明的譯本，晶片裡補一個紫色 ? (在 📌 前面)。點了開說明 (IntroHelp 綁在 #bible-version-dialog，FhlLeftWindow 開對話框時綁)；
      * .book-item 的 click 會略過點在 ? 上的 (不會連帶選取)。.text() 換名稱會洗掉，所以跟 📌 一起補 (docs/z261112a)
      */
-    var HELPS = { fhlnt: 'nt', fhlwh: 'nt', gnt6: 'nt', rcuv: 'cuv', unv: 'cuv', cumv: 'cuv', cuwv: 'cuv', wlunv: 'cuv', cuwve: 'cuv', cnet: 'cuv' } // 譯本 → IntroHelp 的說明種類；三個新約原文共用一份、和合本一家六個 + NET聖經中譯本 (經文以和合本為底) 共用一份
+    var HELPS = { fhlnt: 'nt', fhlwh: 'nt', gnt6: 'nt', ubs5: 'nt', ubs4: 'nt', rcuv: 'cuv', unv: 'cuv', cumv: 'cuv', cuwv: 'cuv', wlunv: 'cuv', cuwve: 'cuv', cnet: 'cuv' } // 譯本 → IntroHelp 的說明種類；三個新約原文共用一份、和合本一家六個 + NET聖經中譯本 (經文以和合本為底) 共用一份
     function addHelp(s$) {
       var kind = HELPS[s$.data('data').na]
       if (kind == null || s$.children('.intro-help').length) { return }
@@ -273,7 +276,7 @@
             const dictNa2Dom$ = Enumerable.from(vers$.find('.book-item')).toDictionary(a1 => $(a1).data('data').na, a1 => $(a1));
 
             // 強制不從 api更新 的譯本
-            const ignore_nas = []; 
+            const ignore_nas = ['ubs5', 'ubs4']; // 後端沒資料先藏，不然會落到「其它」
 
             // for each ver in vers
             for(const ver of vers) {

@@ -16,7 +16,7 @@ describe('docs/新約原文說明.md', () => {
         expect(at).toEqual([...at].sort((a, b) => a - b))
     })
     it('三個譯本都介紹到，名稱同譯本選擇的按鈕', () => {
-        for (const k of ['**新約原文**', '**新約原文1993**', '**UBS6**', 'UBS4', '韋式', 'SN']) expect(doc, k).toContain(k)
+        for (const k of ['**新約原文**', '**新約原文1993**', '**UBS6**', '**UBS5**', '**UBS4**', '韋式', 'SN']) expect(doc, k).toContain(k)
     })
     it('差異標籤怎麼看、在哪裡設定', () => {
         expect(doc).toContain('[u6:')
@@ -32,7 +32,7 @@ describe('接線', () => {
     })
     it('譯本選擇的三個晶片開 nt；? 不會連帶選取；開對話框時綁 IntroHelp', () => {
         const dlg = read('../libs/ijnjs-ui/BibleVersionDialog/BibleVersionDialog.js')
-        expect(dlg).toMatch(/var HELPS = \{ fhlnt: 'nt', fhlwh: 'nt', gnt6: 'nt',/)
+        expect(dlg).toMatch(/var HELPS = \{ fhlnt: 'nt', fhlwh: 'nt', gnt6: 'nt', ubs5: 'nt', ubs4: 'nt',/)
         expect(dlg).toMatch(/closest\('\.intro-help'\)\.length\) \{ return \}/)
         expect(read('../index/FhlLeftWindow.es2023.js')).toMatch(/bindIntroHelp\(\$\('#bible-version-dialog'\), 'nt'\)/)
     })
