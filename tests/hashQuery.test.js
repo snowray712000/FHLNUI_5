@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { splitHashQuery, resolveVersions, verEntriesOf, queryOnlyOf } from '../index/hashQuery.es2023.js'
+import { splitHashQuery, resolveVersions, verEntriesOf, queryOnlyOf, searchOf, restQueryOf } from '../index/hashQuery.es2023.js'
 
 describe('splitHashQuery', () => {
     it('沒有譯本', () => expect(splitHashQuery('可15:2')).toEqual({ ref: '可15:2', vers: [], params: {} }))
@@ -41,4 +41,27 @@ describe('queryOnlyOf (沒有經文，只有參數)', () => {
     it('有經文就不是', () => expect(queryOnlyOf('#/bible/可15:2?ver=ESV')).toBe(null))
     it('沒參數也不是', () => expect(queryOnlyOf('#/bible/可15:2')).toBe(null))
     it('交給 splitHashQuery', () => expect(splitHashQuery(queryOnlyOf('#/?ver=和合本,ESV'))).toMatchObject({ ref: '', vers: ['和合本', 'ESV'] }))
+})
+
+describe('search 參數 (?search=、?q=)', () => {
+    it('search=', () => expect(searchOf(splitHashQuery('可15:2?search=愛').params)).toBe('愛'))
+    it('q= 也可', () => expect(searchOf(splitHashQuery('?q=G25').params)).toBe('G25'))
+    it('沒有 = 空字串', () => expect(searchOf(splitHashQuery('可15:2?ver=ESV').params)).toBe(''))
+    it('沒 decode 的 hash：經文與值都 decode', () => {
+        const r = splitHashQuery('%E5%8F%AF15:2?search=%E6%84%9B')
+        expect(r.ref).toBe('可15:2')
+        expect(searchOf(r.params)).toBe('愛')
+    })
+    it('%26 是關鍵字裡的 &，不切開', () => expect(searchOf(splitHashQuery('?search=G25%26G26&ver=esv').params)).toBe('G25&G26'))
+    it('%20 空白 (SN and)', () => expect(searchOf(splitHashQuery('?search=G25%20G26').params)).toBe('G25 G26'))
+    it('+ 是空白 (查詢字串慣例)', () => expect(searchOf(splitHashQuery('?search=G25+or+G26').params)).toBe('G25 or G26'))
+    it('%2B 才是 +', () => expect(searchOf(splitHashQuery('?search=a%2Bb').params)).toBe('a+b'))
+    it('URLSearchParams 寫出來的也認得', () => expect(searchOf(splitHashQuery('?' + new URLSearchParams({ search: '信心 愛&G25' })).params)).toBe('信心 愛&G25'))
+    it('中文含空白', () => expect(searchOf(splitHashQuery('?search=%E4%BF%A1%E5%BF%83%20%E6%84%9B').params)).toBe('信心 愛'))
+    it('編碼過的全形 ？', () => expect(searchOf(splitHashQuery('%E5%8F%AF15:2%EF%BC%9Fsearch=%E6%84%9B').params)).toBe('愛'))
+    it('queryOnlyOf 認得沒 decode 的', () => expect(queryOnlyOf('#/%EF%BC%9Fsearch=%E6%84%9B')).toBe('?search=%E6%84%9B'))
+    it('值裡有 % 但不是編碼：原樣', () => expect(searchOf(splitHashQuery('?search=100%').params)).toBe('100%'))
+    it('restQueryOf 拿掉只用一次的', () => expect(restQueryOf({ ver: 'esv', search: '愛', q: 'x', sn: 'G25' })).toBe('?sn=G25'))
+    it('restQueryOf 沒剩 = 空', () => expect(restQueryOf({ search: '愛' })).toBe(''))
+    it('restQueryOf 重新 encode', () => expect(restQueryOf({ k: 'a&b' })).toBe('?k=a%26b'))
 })

@@ -4,33 +4,49 @@
  * 格式：`<經文>[_譯本[_譯本…]][?key=value&key=value…]`
  * - `可15:2_和合本2010`：`_` 後面是譯本，跟「含出處」複製出來的 `(可15:2_和合本2010)` 一樣，可整段貼上 (括號也接受)
  * - `可15:2_和合本_ESV`：多個譯本
- * - `可15:2?ver=和合本,ESV`：通用寫法，`?` 之後像 http GET 的查詢字串，之後 search 等功能也放這裡
+ * - `可15:2?ver=和合本,ESV`：通用寫法，`?` 之後像 http GET 的查詢字串，search 等功能也放這裡
  * - 兩種寫法的譯本會合併 (`_` 的在前)
  *
  * - 沒有經文時路徑可省略：`#/?ver=ESV`、`#?ver=ESV`、`#/bible?ver=ESV`、`#/bible/?ver=ESV` → 經文停在原位置 (上次讀的)，只套參數
  *   路徑 = 在讀哪裡 (永遠一個)；`?` = 怎麼顯示、開了哪些對話框 (可組合)。search / sn 字典是開在經文上的對話框，不另開路徑
  *
  * 譯本只用一次：套用到 ps.version，網址之後照舊由經文位置改寫 (hashTailOfPs)，瀏覽記錄不記譯本
+ *
+ * - `?search=愛` (或 `?q=愛`)：開頁後開搜尋對話框搜這個關鍵字 (同右上搜尋框按 Enter)，也只用一次
+ *   - 可傳未 decode 的 hash：`?` `&` `=` 先切再逐段 decode，所以關鍵字裡的 `&` 寫成 `%26` 就不會被切開 (`G25%26G26`)
+ *   - 值裡的 `+` 是空白 (`信心+愛` = `信心 愛`)，`%2B` 才是 `+`
  */
 
+/** 只用一次的參數：用完從網址列拿掉 */
+export const ONE_SHOT_KEYS = ['ver', 'search', 'q']
+
+/** decodeURIComponent，不合法就原樣 (已 decode 過的字串再 decode 也安全) */
+function safeDecode(s) {
+    try { return decodeURIComponent(s) } catch { return s }
+}
+/** 編碼過的全形 ？ ＆ ＝ → 半形，才切得到 */
+const fullWidthEncodedToAscii = s => String(s ?? '').replace(/%EF%BC%9F/gi, '?').replace(/%EF%BC%86/gi, '&').replace(/%EF%BC%9D/gi, '=')
+
 /**
- * @param {string} tail 已 decode 的 `#/bible/` 之後那段
+ * @param {string} tail `#/bible/` 之後那段 (decode 過或沒 decode 都可)
  * @returns {{ref:string; vers:string[]; params:Record<string,string>}}
  */
 export function splitHashQuery(tail) {
-    let s = String(tail ?? '').trim()
+    let s = fullWidthEncodedToAscii(tail).trim()
     /** @type {Record<string,string>} */
     const params = {}
     const q = s.search(/[?？]/)
     if (q >= 0) {
         for (const kv of s.slice(q + 1).split(/[&＆]/)) {
             if (!kv) continue
-            const eq = kv.indexOf('=')
-            const k = (eq < 0 ? kv : kv.slice(0, eq)).trim().toLowerCase()
-            if (k) params[k] = eq < 0 ? '' : kv.slice(eq + 1).trim()
+            const eq = kv.search(/[=＝]/)
+            const k = safeDecode(eq < 0 ? kv : kv.slice(0, eq)).trim().toLowerCase()
+            // 值裡的 + = 空白 (http 查詢字串慣例，URLSearchParams 也這樣寫)；真的要 + 寫 %2B (先切後 decode，不會被換掉)
+            if (k) params[k] = eq < 0 ? '' : safeDecode(kv.slice(eq + 1).replace(/\+/g, ' ')).trim()
         }
-        s = s.slice(0, q).trim()
+        s = s.slice(0, q)
     }
+    s = safeDecode(s).trim()
     // 整段從「含出處」貼上：(可15:2_和合本2010) 或全形括號
     const m = /^[(（](.*)[)）]$/.exec(s)
     if (m) s = m[1].trim()
@@ -48,8 +64,26 @@ export function splitHashQuery(tail) {
  * @returns {string|null}
  */
 export function queryOnlyOf(hash) {
-    const m = /^#(?:\/(?:bible\/?)?)?([?？].*)$/.exec(String(hash ?? '').trim())
+    const m = /^#(?:\/(?:bible\/?)?)?([?？].*)$/.exec(fullWidthEncodedToAscii(hash).trim())
     return m ? m[1] : null
+}
+
+/**
+ * 網址要搜尋的關鍵字：`search=` 或 `q=`，沒有就空字串
+ * @param {Record<string,string>} params
+ */
+export function searchOf(params) {
+    return String(params?.search ?? params?.q ?? '').trim()
+}
+
+/**
+ * 拿掉只用一次的參數後剩下的查詢字串 (含 `?`，沒剩就空字串)，值重新 encode
+ * @param {Record<string,string>} params
+ */
+export function restQueryOf(params) {
+    const rest = Object.entries(params ?? {}).filter(([k]) => !ONE_SHOT_KEYS.includes(k))
+        .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&')
+    return rest ? '?' + rest : ''
 }
 
 /**

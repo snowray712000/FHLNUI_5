@@ -10,7 +10,9 @@ import { ViewHistoryData } from './ViewHistoryData_es2023.js'
 import { BookRegistry } from './BookRegistry.es2023.js'
 import { splitHashTail, segmentsOf } from './passage.es2023.js'
 import { refToAddrs, setPassage, clearPassage, hashTailOfPs } from './PassageState.es2023.js'
-import { splitHashQuery, resolveVersions, verEntriesOf, queryOnlyOf } from './hashQuery.es2023.js'
+import { splitHashQuery, resolveVersions, verEntriesOf, queryOnlyOf, searchOf, restQueryOf } from './hashQuery.es2023.js'
+import { SearchTool } from './SearchTool.es2023.js'
+import { testThenDoAsync } from './testThenDo.es2023.js'
 
 export async function hash_change_on_initial() {
     // - 使徒教父、次經的書卷表：選書選單、歷史記錄、hash 都要用，不管網址是什麼都先載入 (失敗只是少了那一類)
@@ -20,10 +22,13 @@ export async function hash_change_on_initial() {
     ])
 
     // - 只有參數、沒有經文：#/?ver=ESV → 經文留在原位置，只套參數 (docs/z261212c)
-    const qOnly = queryOnlyOf(decode_hash(location.hash))
+    //   ?search=愛 也是：經文不動，開搜尋對話框
+    const qOnly = queryOnlyOf(location.hash) // 不先 decode：值裡的 %26 (&) 要在切開後才 decode
     if (qOnly != null) {
-        apply_hash_versions(splitHashQuery(qOnly).vers, TPPageState.s.bookIndex)
+        const query = splitHashQuery(qOnly)
+        apply_hash_versions(query.vers, TPPageState.s.bookIndex)
         history.replaceState(null, '', `#/bible/${hashTailOfPs()}`) // 網址列改回目前位置 (replaceState 不觸發 hashchange)
+        run_hash_search(searchOf(query.params))
         return
     }
 
@@ -50,18 +55,18 @@ export async function hash_change_on_initial() {
     // - 取得 #/bible/ 後面的部分. e.g. Ge/3/5 或 Ge3:5
     let hash2 = location.hash.substring(8) // '#/bible/'.length
 
-    // - 彼前1:21 會變成 %E5%BD%BC%E5%89%8D1:21
-    hash2 = decode_hash(hash2) // "/bible/彼前1:21" 會變成 "/bible/%E5%BD%BC%E5%89%8D1:21"
-
+    // - 彼前1:21 會變成 %E5%BD%BC%E5%89%8D1:21；splitHashQuery 先切 ? & = 再逐段 decode (關鍵字裡的 %26 才不會被當成 &)
     // - 附帶的譯本：可15:2_和合本2010、可15:2?ver=和合本,ESV (docs/z261212c)。經文位置定了再套 (原文 要看新舊約)
     const query = splitHashQuery(hash2)
     hash2 = query.ref
     const applyVers = book => apply_hash_versions(query.vers, book)
-    // - 譯本只用一次：網址列拿掉 _譯本 / ver=，免得之後換了譯本、重新整理又被網址蓋回去 (replaceState 不觸發 hashchange)
-    if (query.vers.length > 0) {
-        const rest = Object.entries(query.params).filter(([k]) => k != 'ver').map(([k, v]) => `${k}=${v}`).join('&')
-        history.replaceState(null, '', `#/bible/${query.ref}${rest ? '?' + rest : ''}`)
+    // - 譯本、搜尋只用一次：網址列拿掉 _譯本 / ver= / search=，免得之後換了譯本、重新整理又被網址蓋回去 (replaceState 不觸發 hashchange)
+    const keyword = searchOf(query.params)
+    if (query.vers.length > 0 || keyword) {
+        history.replaceState(null, '', `#/bible/${query.ref}${restQueryOf(query.params)}`)
     }
+    // - 經文位置定了 (下面各分支) 之後、頁面好了才搜：搜尋範圍預設看正在讀的書卷
+    run_hash_search(keyword)
 
     // - 使徒教父 (遺訓1:2)：不在 splitReference 的書名表裡
     const regAddr = BookRegistry.parseRef(hash2)
@@ -154,15 +159,18 @@ function apply_hash_versions(names, book) {
     ps.version = vers
     ps.saveToLocalStorage()
 }
-function decode_hash(s) {
-    let decoded;
-    try {
-        decoded = decodeURIComponent(s); // "/bible/彼前1:21"
-    } catch (e) {
-        // 若有不合法的編碼，當 fallback 處理
-        decoded = s;
-    }
-    return decoded
+/**
+ * 網址帶的搜尋 (?search=愛)：等工具列的搜尋框出來再搜 (第一次開頁時 hash_change_on_initial 跑在頁面骨架之前)
+ * 經由 SearchTool：關鍵字也填進右上的搜尋框，跟使用者自己按 Enter 一樣
+ * @param {string} keyword
+ */
+function run_hash_search(keyword) {
+    if (!keyword) return
+    testThenDoAsync({ cbTest: () => SearchTool.s.dom?.length > 0 && $.fn.dialog != null, ms: 100, cntMax: 100, msg: 'hash search' })
+        .then(err => {
+            if (err instanceof Error) return console.warn('網址的搜尋沒執行 (頁面沒準備好)', keyword)
+            setTimeout(() => SearchTool.s.search(keyword), 0) // 讓這次 hashchange 的經文先畫
+        })
 }
 /**
  * 
