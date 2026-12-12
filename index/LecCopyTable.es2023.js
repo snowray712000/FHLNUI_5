@@ -34,6 +34,7 @@ import { APO_VERSIONS, apoVersionName } from './qsubAsync.es2023.js'
 import { el } from './auDom.es2023.js'
 import { TPPageState } from './TPPageState.es2023.js'
 import { cvtAddrsToRef } from './cvtAddrsToRef.es2023.js'
+import { copyShare, verParamOf } from './shareButtons.es2023.js'
 import { Theme } from './theme/Theme.es2023.js'
 
 /**
@@ -143,6 +144,9 @@ export class LecCopyTable {
                 type: 'button', class: 'lct-btn', title: '再選另一段 (不連續的幾段一起複製)；電腦也可按著 Ctrl / ⌘ 再拖曳',
                 onclick: () => this.#continueSelecting(),
             }, '繼續選'),
+            // 第 3 列：分享連結 (反白的經文位置 + 譯本；docs/z261212c)
+            share: mk('share', '分享', '複製分享連結 (網址)：別人打開就看到這幾節、這些譯本，例 …#/bible/可1:1-2?ver=和合本'),
+            shareMd: mk('shareMd', '分享 MD', '複製分享連結 (Markdown 格式)，例 [可1:1-2_和合本](…#/bible/可1:1-2?ver=和合本)'),
         }
         this.#btn = el('div', {
             class: 'lec-copy-table', hidden: true,
@@ -524,17 +528,19 @@ export class LecCopyTable {
 
     /** 文字類 (文字 / 連續 / 含出處) 與表格類 (表格 / MD / ASCII / ⚙) 都有、且超過 4 顆時排成兩列，各佔一整列 (12 欄格) */
     #layoutBtns() {
-        const { text, flat, cite, cont } = this.#btns
-        // 文字類 (繼續選緊接在含出處後面，跟著一列)
+        const { text, flat, cite, cont, share, shareMd } = this.#btns
+        // 文字類 (繼續選緊接在含出處後面，跟著一列)；第 3 列 分享｜分享 MD 一直在最後一列
+        const g3 = [share, shareMd]
         const g1 = [text, flat, cite, cont].filter(b => !b.hidden)
         const vis = [...this.#btn.children].filter(b => !b.hidden)
-        const g2 = vis.filter(b => !g1.includes(b))
-        const two = g1.length > 0 && g2.length > 0 && vis.length > 4
-        this.#btn.classList.toggle('lct-2rows', two)
+        const g2 = vis.filter(b => !g1.includes(b) && !g3.includes(b))
+        // 分享那列永遠另起一列，所以一定是格線排法 (60 欄：1–6 顆都能均分)
+        this.#btn.classList.add('lct-2rows')
         for (const b of vis) b.style.gridColumn = ''
-        if (!two) return
-        for (const b of g1) b.style.gridColumn = `span ${12 / g1.length}`
-        for (const b of g2) b.style.gridColumn = `span ${12 / g2.length}`
+        const rows = g1.length > 0 && g2.length > 0 && g1.length + g2.length > 4 ? [g1, g2] : [[...g1, ...g2]]
+        for (const row of [...rows, g3]) for (const b of row) b.style.gridColumn = `span ${60 / row.length}`
+        // DOM 順序：分享兩顆放最後 (⚙ 在 #btns 之後)
+        this.#btn.append(share, shareMd)
     }
     #toggleOpts() {
         this.#opts.hidden = !this.#opts.hidden
@@ -548,7 +554,7 @@ export class LecCopyTable {
         this.#opts.style.top = `${top}px`
         this.#opts.style.left = `${Math.max(4, Math.min(b.left, innerWidth - this.#opts.offsetWidth - 4))}px`
     }
-    /** @param {'text' | 'flat' | 'cite' | 'table' | 'md' | 'ascii'} kind */
+    /** @param {'text' | 'flat' | 'cite' | 'table' | 'md' | 'ascii' | 'share' | 'shareMd'} kind */
     #copyByButton(kind) {
         this.#pressing = false
         const range = this.#pressRange ?? this.#range
@@ -556,6 +562,17 @@ export class LecCopyTable {
         const multi = this.#pressMulti ?? this.#multi
         this.#pressRange = this.#pressScope = this.#pressMulti = null
         if (!scope || !range) return
+        if (kind == 'share' || kind == 'shareMd') {
+            // 多段：各段碰到的節合起來；單段：同表格 (跨格是整格)
+            const hit = multi ? multi.flatMap(seg => seg.whole ?? [...seg.scope.el.querySelectorAll('.lec[ver]')].filter(lec => seg.range.intersectsNode(lec)))
+                : buildTable(scope, range)?.hit ?? []
+            const btn = this.#btns[kind]
+            copyShare(() => shareSpecOfLecs(hit), kind == 'shareMd').then(ok => {
+                btn.textContent = btn.dataset.mark = ok ? '✓' : '✗'
+                setTimeout(() => { delete btn.dataset.mark; btn.textContent = btn.dataset.label }, 1200)
+            })
+            return
+        }
         // 多段 (繼續選) 都在同一格內：文字 / 含出處用 multiCellText；跨格的多段合成一個表格，其餘同一般跨格
         const table = multi && !sameCellSegs(multi) ? tableOfSegs(multi) : buildTable(scope, range)
         if (table == null) return
@@ -1258,6 +1275,29 @@ function toPlainText({ scope, range, hit, isOneCell }, flat) {
 
 /** 出處用的譯本名：和合本 (unv) 是例外，正式名稱 FHL和合本，但以和合本呈現；其餘用 cname @param {string} v */
 const citeVerName = v => v == 'unv' ? '和合本' : verName(v)
+
+/**
+ * 反白經文的分享連結：經文位置 (同含出處的寫法，詩33:5;35:6-7) + 這些譯本 (ver=)
+ * @param {HTMLElement[]} hit
+ * @returns {import('./shareButtons.es2023.js').ShareSpec | null}
+ */
+function shareSpecOfLecs(hit) {
+    const lecs = hit.filter(l => l.getAttribute('book') && l.getAttribute('sec'))
+    if (lecs.length == 0) return null
+    /** @type {Map<string, {book:number, chap:number, verse:number}>} */
+    const addrs = new Map()
+    for (const l of [...lecs].sort((a, b) => addrOf(a) - addrOf(b))) {
+        const a = { book: +l.getAttribute('book'), chap: +l.getAttribute('chap'), verse: +l.getAttribute('sec') }
+        addrs.set(`${a.book}:${a.chap}:${a.verse}`, a)
+    }
+    const ref = cvtAddrsToRef([...addrs.values()], '羅') // 網址用繁體書名 (hash 認得)
+    const vers = [...new Set(lecs.map(l => l.getAttribute('ver')).filter(Boolean))]
+    return {
+        label: `${ref}_${vers.map(citeVerName).join('_')}`,
+        ref,
+        params: [['ver', verParamOf(vers)]],
+    }
+}
 
 /**
  * 含出處 (跨列)：每個譯本一段，各節 (含節碼) 接成連續文字，結尾 (書 章:節-節_譯本)

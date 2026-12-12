@@ -8,6 +8,8 @@ import { queryReferenceAndShowAtDialogAsync } from "./queryReferenceAndShowAtDia
 import { SearchTool } from "./SearchTool.es2023.js"
 import { SnFilter } from "./SnFilter.es2023.js"
 import { SnFilterDialog } from "./SnFilterDialog.es2023.js"
+import { addShareButtons } from "./shareButtons.es2023.js"
+import { hashTailOfPs } from "./PassageState.es2023.js"
 import { getDefaultActiveAddr, normalizeActiveAddr, highlightActiveRefs, scrollRefIntoView } from "./highlightActiveRefs.es2023.js"
 
 /**
@@ -45,6 +47,13 @@ export function queryDictionaryAndShowAtDialogAsync(jo) {
 
                 // 📌 加入或移出 SN 篩選清單 (docs/z260928e)
                 const tpPin = (isOld == true || isOld == 1 || isOld == "1" || isOld == "true") ? 'H' : 'G'
+
+                // 分享｜MD：目前讀的位置 + ?sn=G25 (docs/z261212c)
+                addShareButtons(dlg, () => ({
+                    label: `原文字典 ${tpPin}${sn}`,
+                    ref: hashTailOfPs(),
+                    params: [['sn', `${tpPin}${sn}`]],
+                }))
                 const pin$ = domtitle.find('.fn-sn-pin')
                 const renderPin = () => {
                     const isIn = SnFilter.s.hasSn(tpPin, sn)

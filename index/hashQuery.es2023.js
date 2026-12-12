@@ -17,10 +17,11 @@
  *   - 值裡的 `+` 是空白 (`信心+愛` = `信心 愛`)，`%2B` 才是 `+`
  * - `?sn=G25` / `?sn=H3303`：開頁後開原文字典對話框 (同點經文的 SN)，也只用一次
  *   - 只寫數字 (`?sn=25`) 看讀的書卷：舊約 = H，其它 = G；`G25,H3303` 多個各開一個 (最多 SN_MAX 個)
+ * - `?q=G1042+or+G1043&in=保羅書信`：搜尋結果選哪個分類 (或單卷 `in=羅`)，分享連結用；也可寫在關鍵字後面 `?q=G1042 or G1043@保羅書信`
  */
 
 /** 只用一次的參數：用完從網址列拿掉 */
-export const ONE_SHOT_KEYS = ['ver', 'search', 'q', 'sn']
+export const ONE_SHOT_KEYS = ['ver', 'search', 'q', 'sn', 'in']
 
 /** decodeURIComponent，不合法就原樣 (已 decode 過的字串再 decode 也安全) */
 function safeDecode(s) {
@@ -75,7 +76,22 @@ export function queryOnlyOf(hash) {
  * @param {Record<string,string>} params
  */
 export function searchOf(params) {
-    return String(params?.search ?? params?.q ?? '').trim()
+    return splitWithin(String(params?.search ?? params?.q ?? '')).keyword
+}
+
+/**
+ * 搜尋結果要選的分類 / 書卷：`in=保羅書信`、`in=羅`，或關鍵字後面的 `@保羅書信`；沒有就空字串
+ * @param {Record<string,string>} params
+ */
+export function withinOf(params) {
+    const v = String(params?.in ?? '').trim()
+    return v || splitWithin(String(params?.search ?? params?.q ?? '')).within
+}
+
+/** `G1042 or G1043 @保羅書信` → 關鍵字與分類 (`@` 後面不能有空白；全形 ＠ 也可) @param {string} s */
+function splitWithin(s) {
+    const m = /^(.*?)\s*[@＠]([^@＠\s]+)\s*$/.exec(s.trim())
+    return m && m[1].trim() ? { keyword: m[1].trim(), within: m[2] } : { keyword: s.trim(), within: '' }
 }
 
 /** ?sn= 一次最多開幾個字典對話框 */

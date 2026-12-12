@@ -34,10 +34,11 @@ export class SearchTool {
     /**
      * 其它地方要搜尋時呼叫 (例 原文字典的「出現經文」)，會把關鍵字填入搜尋框
      * @param {string} keyword
+     * @param {{ within?: string }} [opt] 分享連結指定的分類 / 書卷 (SearchDialog.searchAsync)
      */
-    search(keyword) {
+    search(keyword, opt) {
         if (keyword != null) this.#input.val(keyword)
-        SearchDialog.s.searchAsync(this.#input.val())
+        SearchDialog.s.searchAsync(this.#input.val(), opt)
     }
     /** 快速鍵 Alt+Shift+F */
     focus() {

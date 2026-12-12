@@ -27,6 +27,8 @@ import { searchBookGroups } from './searchBookGroups.es2023.js'
 import { corpusOfVersion, isExternalVerse, SEARCH_CORPORA } from './searchCorpora.es2023.js'
 import { isApoVersion } from './qsubAsync.es2023.js'
 import { gotoAddress } from './gotoAddress.es2023.js'
+import { addShareButtons, verParamOf } from './shareButtons.es2023.js'
+import { hashTailOfPs } from './PassageState.es2023.js'
 
 /**
  * @typedef {import('./SearchSession_es2023.js').SearchRow} SearchRow
@@ -73,8 +75,9 @@ export class SearchDialog {
     /**
      * 搜尋並顯示
      * @param {string} keyword 例 `摩西`、`G80`、`#羅 1:3|`、`羅1:3`
+     * @param {{ within?: string }} [opt] within：分享連結指定的分類 / 書卷 (`保羅書信`、`羅`)，結果出來選它 (見 #withinFilter)
      */
-    async searchAsync(keyword) {
+    async searchAsync(keyword, opt = {}) {
         keyword = keyword?.trim() ?? ''
         if (keyword.length == 0) return
         if (/^[GH]?0+$/i.test(keyword)) return // 00000 會造成卡死 2015.08.01
@@ -125,10 +128,56 @@ export class SearchDialog {
             return
         }
 
-        this.filter = this.#suggestFilter(session)
+        this.filter = this.#withinFilter(session, opt.within) ?? this.#suggestFilter(session)
         this.#renderGroups()
         this.#renderScopeNote()
         this.#applyFilterAsync()
+    }
+
+    /**
+     * 分享連結指定的分類 (`保羅書信`) 或書卷 (`羅`)：結果選它，沒有結果或不認得就 null (照一般規則)
+     * - 新舊約的：這次搜尋改成整本聖經 (不受收到的人自己的搜尋範圍限制，同「全部顯示」)，才看得到跟分享的人一樣的
+     * - 次經、使徒教父 (選擇加入)：範圍照收到的人的設定；沒勾就沒有結果 → null
+     * @param {SearchSession} session @param {string} [within]
+     * @returns {{group_name: string, ibook: number | null} | null}
+     */
+    #withinFilter(session, within) {
+        within = within?.trim()
+        if (!within) return null
+        const groups = searchBookGroups()
+        /** @type {{group_name: string, ibook: number | null} | null} */
+        let f = null
+        if (within in groups) f = { group_name: within, ibook: null }
+        else {
+            const id = BookRegistry.idOfName(within)
+            if (id < 1) return null
+            const ibook = id - 1
+            // 書卷放在含它的最小分類下 (書卷按鈕列出那個分類的書)
+            const g = Object.entries(groups).filter(([, books]) => books.includes(ibook)).sort((a, b) => a[1].length - b[1].length)[0]
+            f = { group_name: g?.[0] ?? ALL_GROUP, ibook }
+        }
+        const books = f.ibook != null ? [f.ibook] : groups[f.group_name]
+        if (books.every(b => BookRegistry.isCanon(b + 1))) session.setScope(null)
+        const n = f.group_name == ALL_GROUP && f.ibook == null ? session.verses.length : books.reduce((sum, b) => sum + (session.cntOfBook[b] ?? 0), 0)
+        return n > 0 ? f : null
+    }
+
+    /**
+     * 分享連結 (標題列「分享｜MD」)：目前讀的位置 + 關鍵字 + 選的分類 / 書卷 + 譯本
+     * @returns {import('./shareButtons.es2023.js').ShareSpec | null}
+     */
+    shareSpec() {
+        const session = this.session
+        if (session == null) return null
+        const f = this.filter
+        const within = session.kind == 'reference' ? ''
+            : f.ibook != null ? BookRegistry.nameShort(f.ibook + 1, false)
+            : f.group_name // 全部 / 範圍內全部 也寫 (整卷聖經)：收到的人搜尋範圍設定不同，明確寫出才一樣 (範圍內全部會變成真的全部)
+        return {
+            label: `${gbText('搜尋')} ${session.keyword}${within ? ' @' + within : ''}`,
+            ref: hashTailOfPs(),
+            params: [['q', session.keyword], ['in', within], ['ver', verParamOf(TPPageState.s.version)]],
+        }
     }
 
     /**
@@ -218,6 +267,7 @@ export class SearchDialog {
         const that = this
         bindIntroHelp(dlg, 'search')
         bindScopeButton(dlg, () => this.applyScopeChange())
+        addShareButtons(dlg, () => this.shareSpec())
         dlg.on('submit', '.sd-bar', e => {
             e.preventDefault()
             that.searchAsync(dlg.find('.sd-input').val())

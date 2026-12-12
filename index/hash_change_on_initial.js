@@ -10,7 +10,7 @@ import { ViewHistoryData } from './ViewHistoryData_es2023.js'
 import { BookRegistry } from './BookRegistry.es2023.js'
 import { splitHashTail, segmentsOf } from './passage.es2023.js'
 import { refToAddrs, setPassage, clearPassage, hashTailOfPs } from './PassageState.es2023.js'
-import { splitHashQuery, resolveVersions, verEntriesOf, queryOnlyOf, searchOf, restQueryOf, snsOf } from './hashQuery.es2023.js'
+import { splitHashQuery, resolveVersions, verEntriesOf, queryOnlyOf, searchOf, restQueryOf, snsOf, withinOf } from './hashQuery.es2023.js'
 import { queryDictionaryAndShowAtDialogAsync } from './queryDictionaryAndShowAtDialogAsync.es2023.js'
 import { SearchTool } from './SearchTool.es2023.js'
 import { testThenDoAsync } from './testThenDo.es2023.js'
@@ -173,7 +173,7 @@ function run_hash_search(keyword, params) {
         .then(err => {
             if (err instanceof Error) return console.warn('網址的搜尋 / 字典沒執行 (頁面沒準備好)', keyword, params?.sn)
             setTimeout(() => { // 讓這次 hashchange 的經文先畫
-                if (keyword) SearchTool.s.search(keyword)
+                if (keyword) SearchTool.s.search(keyword, { within: withinOf(params) })
                 for (const jo of snsOf(params, TPPageState.s.bookIndex)) queryDictionaryAndShowAtDialogAsync(jo)
             }, 0)
         })
