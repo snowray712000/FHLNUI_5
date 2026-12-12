@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { splitHashQuery, resolveVersions, verEntriesOf, queryOnlyOf, searchOf, restQueryOf } from '../index/hashQuery.es2023.js'
+import { splitHashQuery, resolveVersions, verEntriesOf, queryOnlyOf, searchOf, restQueryOf, snsOf, SN_MAX } from '../index/hashQuery.es2023.js'
 
 describe('splitHashQuery', () => {
     it('沒有譯本', () => expect(splitHashQuery('可15:2')).toEqual({ ref: '可15:2', vers: [], params: {} }))
@@ -61,7 +61,27 @@ describe('search 參數 (?search=、?q=)', () => {
     it('編碼過的全形 ？', () => expect(searchOf(splitHashQuery('%E5%8F%AF15:2%EF%BC%9Fsearch=%E6%84%9B').params)).toBe('愛'))
     it('queryOnlyOf 認得沒 decode 的', () => expect(queryOnlyOf('#/%EF%BC%9Fsearch=%E6%84%9B')).toBe('?search=%E6%84%9B'))
     it('值裡有 % 但不是編碼：原樣', () => expect(searchOf(splitHashQuery('?search=100%').params)).toBe('100%'))
-    it('restQueryOf 拿掉只用一次的', () => expect(restQueryOf({ ver: 'esv', search: '愛', q: 'x', sn: 'G25' })).toBe('?sn=G25'))
+    it('restQueryOf 拿掉只用一次的', () => expect(restQueryOf({ ver: 'esv', search: '愛', q: 'x', sn: 'G25', k: '1' })).toBe('?k=1'))
     it('restQueryOf 沒剩 = 空', () => expect(restQueryOf({ search: '愛' })).toBe(''))
     it('restQueryOf 重新 encode', () => expect(restQueryOf({ k: 'a&b' })).toBe('?k=a%26b'))
+})
+
+describe('sn 參數 (?sn=G25)', () => {
+    const sns = (h, book = 43) => snsOf(splitHashQuery(h).params, book)
+    it('G25', () => expect(sns('約3:16?sn=G25')).toEqual([{ sn: '25', isOld: false }]))
+    it('H3303 小寫、前導 0', () => expect(sns('?sn=h03303')).toEqual([{ sn: '3303', isOld: true }]))
+    it('只寫數字：新約書卷 = G', () => expect(sns('?sn=25', 43)).toEqual([{ sn: '25', isOld: false }]))
+    it('只寫數字：舊約書卷 = H', () => expect(sns('?sn=25', 1)).toEqual([{ sn: '25', isOld: true }]))
+    it('多個、各種分隔、去重', () => expect(sns('?sn=G25,H3303%20G26%E3%80%81G25;H3303')).toEqual([
+        { sn: '25', isOld: false }, { sn: '3303', isOld: true }, { sn: '26', isOld: false }]))
+    it('+ 是空白', () => expect(sns('?sn=G25+G26').length).toBe(2))
+    it('不認得的略過', () => expect(sns('?sn=愛,G,0,G25x1,H7225')).toEqual([{ sn: '7225', isOld: true }]))
+    it('後綴字母 (H8675a)', () => expect(sns('?sn=H8675A')).toEqual([{ sn: '8675a', isOld: true }]))
+    it('最多 SN_MAX 個', () => expect(sns('?sn=1,2,3,4,5,6,7').length).toBe(SN_MAX))
+    it('沒有 sn = 空', () => expect(sns('?search=愛')).toEqual([]))
+    it('與 search、ver 並用', () => {
+        const q = splitHashQuery('羅5:8?ver=ESV&search=信心&sn=G4102')
+        expect([q.ref, q.vers, searchOf(q.params), snsOf(q.params, 45)]).toEqual(['羅5:8', ['ESV'], '信心', [{ sn: '4102', isOld: false }]])
+        expect(restQueryOf(q.params)).toBe('')
+    })
 })

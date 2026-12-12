@@ -15,10 +15,12 @@
  * - `?search=愛` (或 `?q=愛`)：開頁後開搜尋對話框搜這個關鍵字 (同右上搜尋框按 Enter)，也只用一次
  *   - 可傳未 decode 的 hash：`?` `&` `=` 先切再逐段 decode，所以關鍵字裡的 `&` 寫成 `%26` 就不會被切開 (`G25%26G26`)
  *   - 值裡的 `+` 是空白 (`信心+愛` = `信心 愛`)，`%2B` 才是 `+`
+ * - `?sn=G25` / `?sn=H3303`：開頁後開原文字典對話框 (同點經文的 SN)，也只用一次
+ *   - 只寫數字 (`?sn=25`) 看讀的書卷：舊約 = H，其它 = G；`G25,H3303` 多個各開一個 (最多 SN_MAX 個)
  */
 
 /** 只用一次的參數：用完從網址列拿掉 */
-export const ONE_SHOT_KEYS = ['ver', 'search', 'q']
+export const ONE_SHOT_KEYS = ['ver', 'search', 'q', 'sn']
 
 /** decodeURIComponent，不合法就原樣 (已 decode 過的字串再 decode 也安全) */
 function safeDecode(s) {
@@ -74,6 +76,32 @@ export function queryOnlyOf(hash) {
  */
 export function searchOf(params) {
     return String(params?.search ?? params?.q ?? '').trim()
+}
+
+/** ?sn= 一次最多開幾個字典對話框 */
+export const SN_MAX = 5
+
+/**
+ * 網址要開字典的 SN：`sn=G25`、`sn=H3303`、`sn=25` (看書卷)、`sn=G25,H3303`
+ * - 分隔：`, ， 、 ; ； |` 或空白；前導 0 去掉 (`H03303` = `H3303`)，不認得的略過，去重
+ * @param {Record<string,string>} params
+ * @param {number} book 正在讀的書卷 id (1–39 舊約 → 只寫數字時當 H)
+ * @returns {{sn:string; isOld:boolean}[]}
+ */
+export function snsOf(params, book) {
+    const isOT = book >= 1 && book <= 39
+    /** @type {{sn:string; isOld:boolean}[]} */
+    const r = []
+    for (const tok of String(params?.sn ?? '').split(/[,，、;；|｜\s]+/)) {
+        const m = /^([GH])?0*(\d+)([a-z]?)$/i.exec(tok.trim())
+        if (m == null || m[2] === '' || Number(m[2]) === 0) continue
+        const isOld = m[1] ? m[1].toUpperCase() === 'H' : isOT
+        const sn = m[2] + m[3].toLowerCase()
+        if (r.some(a => a.sn === sn && a.isOld === isOld)) continue
+        r.push({ sn, isOld })
+        if (r.length >= SN_MAX) break
+    }
+    return r
 }
 
 /**

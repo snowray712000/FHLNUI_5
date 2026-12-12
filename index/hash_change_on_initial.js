@@ -10,7 +10,8 @@ import { ViewHistoryData } from './ViewHistoryData_es2023.js'
 import { BookRegistry } from './BookRegistry.es2023.js'
 import { splitHashTail, segmentsOf } from './passage.es2023.js'
 import { refToAddrs, setPassage, clearPassage, hashTailOfPs } from './PassageState.es2023.js'
-import { splitHashQuery, resolveVersions, verEntriesOf, queryOnlyOf, searchOf, restQueryOf } from './hashQuery.es2023.js'
+import { splitHashQuery, resolveVersions, verEntriesOf, queryOnlyOf, searchOf, restQueryOf, snsOf } from './hashQuery.es2023.js'
+import { queryDictionaryAndShowAtDialogAsync } from './queryDictionaryAndShowAtDialogAsync.es2023.js'
 import { SearchTool } from './SearchTool.es2023.js'
 import { testThenDoAsync } from './testThenDo.es2023.js'
 
@@ -22,13 +23,13 @@ export async function hash_change_on_initial() {
     ])
 
     // - 只有參數、沒有經文：#/?ver=ESV → 經文留在原位置，只套參數 (docs/z261212c)
-    //   ?search=愛 也是：經文不動，開搜尋對話框
+    //   ?search=愛 也是：經文不動，開搜尋對話框；?sn=G25 開字典
     const qOnly = queryOnlyOf(location.hash) // 不先 decode：值裡的 %26 (&) 要在切開後才 decode
     if (qOnly != null) {
         const query = splitHashQuery(qOnly)
         apply_hash_versions(query.vers, TPPageState.s.bookIndex)
         history.replaceState(null, '', `#/bible/${hashTailOfPs()}`) // 網址列改回目前位置 (replaceState 不觸發 hashchange)
-        run_hash_search(searchOf(query.params))
+        run_hash_search(searchOf(query.params), query.params)
         return
     }
 
@@ -62,11 +63,11 @@ export async function hash_change_on_initial() {
     const applyVers = book => apply_hash_versions(query.vers, book)
     // - 譯本、搜尋只用一次：網址列拿掉 _譯本 / ver= / search=，免得之後換了譯本、重新整理又被網址蓋回去 (replaceState 不觸發 hashchange)
     const keyword = searchOf(query.params)
-    if (query.vers.length > 0 || keyword) {
+    if (query.vers.length > 0 || keyword || query.params.sn != null) {
         history.replaceState(null, '', `#/bible/${query.ref}${restQueryOf(query.params)}`)
     }
-    // - 經文位置定了 (下面各分支) 之後、頁面好了才搜：搜尋範圍預設看正在讀的書卷
-    run_hash_search(keyword)
+    // - 經文位置定了 (下面各分支) 之後、頁面好了才搜：搜尋範圍預設看正在讀的書卷；sn 只寫數字時也看書卷
+    run_hash_search(keyword, query.params)
 
     // - 使徒教父 (遺訓1:2)：不在 splitReference 的書名表裡
     const regAddr = BookRegistry.parseRef(hash2)
@@ -160,16 +161,21 @@ function apply_hash_versions(names, book) {
     ps.saveToLocalStorage()
 }
 /**
- * 網址帶的搜尋 (?search=愛)：等工具列的搜尋框出來再搜 (第一次開頁時 hash_change_on_initial 跑在頁面骨架之前)
- * 經由 SearchTool：關鍵字也填進右上的搜尋框，跟使用者自己按 Enter 一樣
+ * 網址帶的搜尋 (?search=愛) 與字典 (?sn=G25)：等工具列的搜尋框出來再做 (第一次開頁時 hash_change_on_initial 跑在頁面骨架之前)
+ * - 搜尋經由 SearchTool：關鍵字也填進右上的搜尋框，跟使用者自己按 Enter 一樣
+ * - 字典同點經文的 SN (queryDictionaryAndShowAtDialogAsync)，開在搜尋之後 (疊在上面)；只寫數字的 SN 看那時讀的書卷
  * @param {string} keyword
+ * @param {Record<string,string>} params
  */
-function run_hash_search(keyword) {
-    if (!keyword) return
+function run_hash_search(keyword, params) {
+    if (!keyword && !params?.sn) return
     testThenDoAsync({ cbTest: () => SearchTool.s.dom?.length > 0 && $.fn.dialog != null, ms: 100, cntMax: 100, msg: 'hash search' })
         .then(err => {
-            if (err instanceof Error) return console.warn('網址的搜尋沒執行 (頁面沒準備好)', keyword)
-            setTimeout(() => SearchTool.s.search(keyword), 0) // 讓這次 hashchange 的經文先畫
+            if (err instanceof Error) return console.warn('網址的搜尋 / 字典沒執行 (頁面沒準備好)', keyword, params?.sn)
+            setTimeout(() => { // 讓這次 hashchange 的經文先畫
+                if (keyword) SearchTool.s.search(keyword)
+                for (const jo of snsOf(params, TPPageState.s.bookIndex)) queryDictionaryAndShowAtDialogAsync(jo)
+            }, 0)
         })
 }
 /**
