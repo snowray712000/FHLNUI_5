@@ -456,3 +456,93 @@
 .pr-tx-copygrp { display: inline-flex; }
 .au-panel .pr-tx-copygrp .pr-tx-copy { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .au-panel .pr-tx-copygrp .pr-tx-time { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
+
+/* 摘要 (試作)：與逐字稿本文同框，[mm:ss] 是可點的時間標記 */
+.pr-sum {
+    max-height: min(32vh, calc(16em * var(--ui-k, 1)));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--au-border);
+    border-radius: 8px;
+    background: var(--au-bg);
+    padding: 6px 12px;
+    font-size: var(--fontsize);
+    line-height: 1.7;
+}
+.pr-sum[hidden] { display: none; }
+.pr-sum h3, .pr-sum h4 { margin: 10px 0 2px; font-size: 1em; font-weight: 600; color: var(--title1-fg); }
+.pr-sum h3 { font-size: 1.1em; }
+.pr-sum-p { margin: 4px 0; }
+.pr-sum-li { margin: 6px 0; padding-left: 1em; text-indent: -1em; }
+.pr-sum-li::before { content: '・'; }
+.au-panel .pr-sum-t {
+    display: inline-block;
+    margin: 0 2px;
+    padding: 0 5px;
+    border-radius: 6px;
+    color: var(--au-accent);
+    background: var(--au-accent-bg);
+    font-size: calc(11px * var(--ui-k, 1));
+    font-variant-numeric: tabular-nums;
+    line-height: 1.6;
+}
+.au-panel .pr-sum-t:hover { text-decoration: underline; }
+.pr-tx-focus .pr-sum { flex: 1; max-height: none; }
+.pr-tx-focus .pr-sum > * { max-width: 48em; margin-left: auto; margin-right: auto; }
+.pr-tx-views { align-self: flex-start; }
+.pr-tx-body[hidden] { display: none; }
+
+/* 播放中，另一位講員的卡片縮到只剩標題 (點標題 .pr-open 展開) */
+.pr-card.pr-min:not(.pr-open) > :not(.pr-card-head) { display: none; }
+.pr-card.pr-min:not(.pr-open) { padding-block: 4px; opacity: .75; }
+.pr-card.pr-min .pr-card-head { cursor: pointer; }
+.pr-tx-body { max-height: min(40vh, calc(20em * var(--ui-k, 1))); }
+
+/* 卡片標題旁的 逐字稿 / 摘要 徽章 (縮小時也看得到有沒有) */
+.pr-who { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.pr-badges { display: inline-flex; gap: 4px; }
+.au-panel .pr-badge { flex: none; padding: 1px 8px; font-size: calc(12px * var(--ui-k, 1)); }
+
+/* 摘要 | 逐字稿 併排 (左右)，中間 .pr-split 可拖 */
+.pr-tx-cols { display: flex; align-items: stretch; height: min(55vh, calc(26em * var(--ui-k, 1))); min-height: 0; }
+.pr-tx-cols > .pr-sum { flex: 1 1 0; max-height: none; min-width: 0; }
+.pr-tx-cols > .pr-tx-body { flex: 1 1 0; max-height: none; min-width: 0; }
+.pr-tx-cols.both > .pr-sum { flex: 0 0 calc(var(--pr-sum-w, 50%) - 5px); }
+.pr-tx-cols.both > .pr-tx-body { flex: 1 1 0; }
+.pr-tx-cols > [hidden] { display: none; }
+.pr-split {
+    flex: none;
+    position: relative;
+    width: 10px;
+    cursor: col-resize;
+    touch-action: none;
+}
+.pr-split::before {
+    content: '';
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 4px; height: 36px;
+    transform: translate(-50%, -50%);
+    border-radius: 2px;
+    background: var(--au-border);
+}
+.pr-split:hover::before { background: var(--au-accent); }
+@media (pointer: coarse) { .pr-split { width: 24px; } }
+.pr-tx-focus .pr-tx-cols { flex: 1; height: auto; }
+
+/* 窄：上下排 (摘要在上)，高度比例 --pr-sum-h。用 container query，看的是右側面板寬，不是視窗寬 */
+.pr-tx { container-type: inline-size; }
+@container (max-width: 560px) {
+    .pr-tx-cols { flex-direction: column; height: min(80vh, calc(46em * var(--ui-k, 1))); }
+    .pr-tx-cols.both > .pr-sum { flex: 0 0 calc(var(--pr-sum-h, 50%) - 5px); }
+    .pr-split { width: auto; height: 10px; cursor: row-resize; }
+    .pr-split::before { width: 36px; height: 4px; }
+}
+@media (pointer: coarse) { @container (max-width: 560px) { .pr-split { width: auto; height: 24px; } } }
+
+/* 很窄時，時間放在文字上方，文字才有完整寬度 (不被左邊的時間欄擠成窄窄一條) */
+@container (max-width: 460px) {
+    .pr-cue { flex-direction: column; gap: 0; padding: 4px 10px 6px; }
+    .au-panel .pr-cue-t { text-align: left; min-width: 0; line-height: 1.4; padding: 0; }
+    .pr-sum-li { padding-left: .8em; text-indent: -.8em; }
+}

@@ -212,3 +212,57 @@ export async function loadPassageAsync(url, gb = false) {
         return null
     }
 }
+
+
+// ---- 摘要 (試作)：{key}.summary.md，文中 [mm:ss] 是時間標記，點了跳到那裡 ----
+/** @type {Promise<string[]>|null} */
+let sumIndexP = null
+/** 這個錄音有沒有摘要 @param {string} url */
+export async function hasSummaryAsync(url) {
+    const key = vttKeyOfUrl(url)
+    if (key == null) return false
+    sumIndexP ??= fetchJsonAsync(ROOT + 'summaries.json', { timeout: 20000 }).catch(() => { sumIndexP = null; return [] })
+    return (await sumIndexP).includes(key)
+}
+/** @param {string} url @returns {Promise<string>} md 全文 */
+export function loadSummaryAsync(url) {
+    return fetchTextAsync(ROOT + vttKeyOfUrl(url) + '.summary.md', { timeout: 20000 })
+}
+
+/** "[01:24]" 內的 "01:24" / "1:02:03" → 秒；不合格式 NaN @param {string} s */
+export function clockToSec(s) {
+    return parseVttTime(s.length <= 5 && /^\d+:\d\d$/.test(s) ? '00:' + s.padStart(5, '0') : s)
+}
+
+/**
+ * 一行文字切成片段：{t:'text'|'b'|'time', v, sec?}。**粗體**、[mm:ss] 時間標記
+ * @param {string} line
+ */
+export function inlineParts(line) {
+    /** @type {{t:string, v:string, sec?:number}[]} */
+    const re = []
+    for (const s of String(line).split(/(\*\*[^*]+\*\*|\[\d{1,2}:\d{2}(?::\d{2})?\])/)) {
+        if (s == '') continue
+        if (/^\*\*[^*]+\*\*$/.test(s)) re.push({ t: 'b', v: s.slice(2, -2) })
+        else if (/^\[\d{1,2}:\d{2}(?::\d{2})?\]$/.test(s)) re.push({ t: 'time', v: s.slice(1, -1), sec: clockToSec(s.slice(1, -1)) })
+        else re.push({ t: 'text', v: s })
+    }
+    return re
+}
+
+/**
+ * 摘要 md → 區塊：標題 `## x`、清單 `- x`、段落
+ * @param {string} md @returns {{kind:'h'|'li'|'p', level?:number, parts:ReturnType<typeof inlineParts>}[]}
+ */
+export function parseSummary(md) {
+    const re = []
+    for (const raw of String(md ?? '').replace(/\r\n?/g, '\n').split('\n')) {
+        const line = raw.trim()
+        if (line == '') continue
+        const h = line.match(/^#{1,6}\s+(.*)$/)
+        if (h) re.push({ kind: 'h', level: line.match(/^#+/)[0].length, parts: inlineParts(h[1]) })
+        else if (/^[-*]\s+/.test(line)) re.push({ kind: 'li', parts: inlineParts(line.replace(/^[-*]\s+/, '')) })
+        else re.push({ kind: 'p', parts: inlineParts(line) })
+    }
+    return re
+}

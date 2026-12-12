@@ -5,7 +5,7 @@ import { TPPageState } from './TPPageState.es2023.js'
 import { formatTime } from './AudioBibleVersions.es2023.js'
 import { MediaNowPlaying } from './MediaNowPlaying.es2023.js'
 import { el, icon } from './auDom.es2023.js'
-import { hasVttAsync, loadVttAsync, cueIndexAt, transcriptText, loadPassageAsync, formatClock, isLongVtt } from './PreachVtt.es2023.js'
+import { hasVttAsync, loadVttAsync, cueIndexAt, transcriptText, loadPassageAsync, formatClock, isLongVtt, hasSummaryAsync, loadSummaryAsync, parseSummary } from './PreachVtt.es2023.js'
 import { copy_text_to_clipboard } from './copy_text_to_clipboard_es2023.js'
 
 /**
@@ -23,7 +23,56 @@ import { copy_text_to_clipboard } from './copy_text_to_clipboard_es2023.js'
 const TAB_ID = 'fhlInfoPreach'
 const RATES = [0.75, 1, 1.25, 1.5, 2]
 /** localStorage：逐字稿要不要自動展開 ('1' / '0')、跟著播放捲動 ('1' / '0') */
-const LS_TX_OPEN = 'fhlPreachTxOpen'
+/** 逐字稿 / 摘要要不要顯示 (全部講道共用，點卡片標題旁的徽章切換) */
+const VIEW = { tx: true, sum: true }
+try { VIEW.tx = localStorage.getItem('fhlPreachShowTx') != '0'; VIEW.sum = localStorage.getItem('fhlPreachShowSum') != '0' } catch { /* 不可用就用預設 */ }
+/** 卡片標題旁的小徽章：有逐字稿 / 摘要就會出現，點了切換顯示 @param {string} name @param {'tx'|'sum'} key */
+function badge(name, key) {
+    return el('button', { class: 'au-chip pr-badge', type: 'button', 'data-key': key, title: `顯示 / 隱藏${name}`, onclick: () => {
+        VIEW[key] = !VIEW[key]
+        try { localStorage.setItem(key == 'tx' ? 'fhlPreachShowTx' : 'fhlPreachShowSum', VIEW[key] ? '1' : '0') } catch { /* 略 */ }
+        applyAllViews()
+    } }, name)
+}
+/** 摘要與逐字稿的分隔：寬夠就左右併排 (--pr-sum-w %)，窄就上下排 (--pr-sum-h %)，兩者分開記，全部講道共用 */
+const SUM_KEYS = { w: 'fhlPreachSumW', h: 'fhlPreachSumH' }
+try {
+    for (const k of ['w', 'h']) {
+        const v = +localStorage.getItem(SUM_KEYS[k])
+        if (v >= 15 && v <= 85) document.documentElement.style.setProperty(`--pr-sum-${k}`, v + '%')
+    }
+} catch { /* 略 */ }
+/** 中間的拖曳條：拖動調大小，雙擊 (滑鼠) / 長按 (觸控) 不做，雙擊還原 50% @param {HTMLElement} cols */
+function splitHandle(cols) {
+    const h = el('div', { class: 'pr-split', role: 'separator', title: '拖曳調整摘要與逐字稿的大小，雙擊還原' })
+    const vertical = () => getComputedStyle(cols).flexDirection == 'column' // 上下排
+    const set = (k, pct) => document.documentElement.style.setProperty(`--pr-sum-${k}`, pct.toFixed(1) + '%')
+    h.addEventListener('pointerdown', e => {
+        e.preventDefault()
+        h.setPointerCapture(e.pointerId)
+        const r = cols.getBoundingClientRect()
+        const k = vertical() ? 'h' : 'w'
+        const move = ev => set(k, Math.min(85, Math.max(15, (k == 'h' ? (ev.clientY - r.top) / r.height : (ev.clientX - r.left) / r.width) * 100)))
+        const up = () => {
+            h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up)
+            try { localStorage.setItem(SUM_KEYS[k], String(parseFloat(document.documentElement.style.getPropertyValue(`--pr-sum-${k}`)) || 50)) } catch { /* 略 */ }
+        }
+        h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up)
+    })
+    h.addEventListener('dblclick', () => {
+        const k = vertical() ? 'h' : 'w'
+        set(k, 50)
+        try { localStorage.removeItem(SUM_KEYS[k]) } catch { /* 略 */ }
+    })
+    return h
+}
+function applyAllViews() {
+    for (const b of document.querySelectorAll('.pr-badge')) {
+        b.classList.toggle('on', VIEW[b.dataset.key])
+        b.setAttribute('aria-pressed', String(VIEW[b.dataset.key]))
+    }
+    for (const tx of document.querySelectorAll('.pr-tx')) tx._applyViews?.()
+}
 const LS_TX_FOLLOW = 'fhlPreachTxFollow'
 /** localStorage：複製逐字稿時要不要標時間 ('1' / '0') */
 const LS_TX_COPY_TIME = 'fhlPreachTxCopyTime'
@@ -50,7 +99,7 @@ function querySermonAsync(bookid, engs, chap, sec, gb) {
     return cache.get(key)
 }
 
-/** @typedef {{url:string, label:string, speaker:string, title:string}} DPreachNow */
+/** @typedef {{url:string, label:string, speaker:string, title:string, nav?:{bookid:number, gb:number, prev:any, next:any, go:(lk:any)=>void}}} DPreachNow */
 
 export class PreachPlayer {
     static #s = null
@@ -211,20 +260,21 @@ export class FhlInfoPreach {
             this.#loadCardAsync(slot, bookid, { engs: lk.engs, chap: +lk.chap, sec: +lk.sec }, gb, root)
                 .finally(() => slot.classList.remove('pr-loading'))
         }
-        slot.replaceChildren(this.#card(sermon, go))
+        slot.replaceChildren(this.#card(sermon, go, { bookid, gb }))
         this.#update(PreachPlayer.s, root)
         return true
     }
 
     /** @param {import('./PreachSermon.es2023.js').DPreachSermon} s */
-    #card(s, go) {
+    #card(s, go, q) {
+        const badges = el('span', { class: 'pr-badges' })
         return el('section', { class: 'pr-card' },
-            el('div', { class: 'pr-card-head' },
-                el('div', { class: 'pr-speaker', text: s.speaker }),
+            el('div', { class: 'pr-card-head', onclick: e => { if (!e.target.closest('.pr-badge')) e.currentTarget.parentElement.classList.toggle('pr-open') } },
+                el('div', { class: 'pr-who' }, el('span', { class: 'pr-speaker', text: s.speaker }), badges),
                 el('div', { class: 'pr-range', text: s.title })),
             s.outline.length ? el('div', { class: 'pr-outline' }, ...s.outline.map(a1 => el('div', { text: a1 }))) : null,
             el('div', { class: 'pr-tracks' }, ...s.tracks.map(t =>
-                this.#trackWithTx({ url: t.url, label: t.label, speaker: s.speaker, title: s.title }))),
+                this.#trackWithTx({ url: t.url, label: t.label, speaker: s.speaker, title: s.title, nav: { bookid: q.bookid, gb: q.gb, prev: s.prev, next: s.next, go } }, badges))),
             (s.prev || s.next) ? el('div', { class: 'pr-nav' },
                 el('button', { class: 'au-link', type: 'button', disabled: s.prev == null, onclick: () => go(s.prev) }, icon('angle-left'), ' 上一段'),
                 el('button', { class: 'au-link', type: 'button', disabled: s.next == null, onclick: () => go(s.next) }, '下一段 ', icon('angle-right'))) : null,
@@ -235,25 +285,17 @@ export class FhlInfoPreach {
      * 錄音列 + (有逐字稿時) 逐字稿按鈕與展開區。逐字稿清單非同步查，查到才加按鈕
      * @param {DPreachNow} now
      */
-    #trackWithTx(now) {
+    #trackWithTx(now, badges) {
         const row = this.#trackRow(now)
         const wrap = el('div', { class: 'pr-track-wrap' }, row)
         hasVttAsync(now.url).then(has => {
             if (!has) return
             const tx = el('div', { class: 'pr-tx', 'data-url': now.url, hidden: true })
-            const btn = el('button', { class: 'au-link pr-tx-btn', type: 'button', 'aria-expanded': 'false', title: '逐字稿', onclick: () => setOpen(tx.hidden) },
-                icon('file-text-o'), el('span', { class: 'pr-tx-btn-text', text: ' 逐字稿' }))
-            const setOpen = (open, save = true) => {
-                tx.hidden = !open
-                btn.setAttribute('aria-expanded', String(open))
-                btn.classList.toggle('on', open)
-                if (save) lsSet(LS_TX_OPEN, open ? '1' : '0')
-                if (open && tx._cues == null && !tx._loading) this.#fillTxAsync(tx, now)
-                else if (open) this.#updateTx(PreachPlayer.s, tx, true)
-            }
-            row.querySelector('.pr-dl').before(btn)
+            tx._badges = badges
+            tx._applyViews = () => this.#applyViews(tx)
+            badges.append(badge('逐字稿', 'tx'))
             wrap.append(tx)
-            if (lsGet(LS_TX_OPEN, '1') == '1') setOpen(true, false)
+            this.#fillTxAsync(tx, now)
         })
         return wrap
     }
@@ -330,11 +372,74 @@ export class FhlInfoPreach {
         const copyGrp = el('span', { class: 'pr-tx-copygrp' }, copyBtn, timeBtn)
         const expand = isFocus ? null : el('button', { class: 'au-chip pr-tx-expand', type: 'button', title: '放大成接近全畫面，專心看講道', onclick: () => this.#openFocus(now) },
             icon('expand'), ' 放大')
-        tx.replaceChildren(
-            el('div', { class: 'pr-tx-head' }, el('span', { class: 'pr-tx-note', text: note.join('；') }),
-                el('span', { class: 'pr-tx-tools' }, copyGrp, follow, expand)),
-            body)
-        this.#updateTx(p, tx, true)
+        const head = el('div', { class: 'pr-tx-head' }, el('span', { class: 'pr-tx-note', text: note.join('；') }),
+            el('span', { class: 'pr-tx-tools' }, copyGrp, follow, expand))
+        const cols = el('div', { class: 'pr-tx-cols' }, body)
+        tx.replaceChildren(head, cols)
+        tx._head = head
+        tx._cols = cols
+        this.#addSummaryAsync(tx, now, head, body).finally(() => { this.#applyViews(tx); applyAllViews() })
+    }
+
+    /**
+     * 有摘要 (試作) 時，在逐字稿上方加「逐字稿｜摘要」切換；摘要裡的 [mm:ss] 點了跳到那裡播
+     * @param {HTMLElement} tx @param {DPreachNow} now @param {HTMLElement} head @param {HTMLElement} body
+     */
+    async #addSummaryAsync(tx, now, head, body) {
+        if (!await hasSummaryAsync(now.url)) return
+        let md
+        try { md = await loadSummaryAsync(now.url) } catch (err) { console.warn('摘要載入失敗', err); return }
+        const p = PreachPlayer.s
+        const box = el('div', { class: 'pr-sum', tabindex: '0', 'aria-label': '摘要', hidden: true },
+            ...parseSummary(md).map(b => {
+                const kids = b.parts.map(a => a.t == 'b' ? el('b', { text: a.v })
+                    : a.t == 'time' ? el('button', { class: 'pr-sum-t', type: 'button', title: '從這裡播放', onclick: () => { tx._userAt = 0; p.playAt(now, a.sec) } }, a.v)
+                        : document.createTextNode(a.v))
+                return el(b.kind == 'h' ? (b.level <= 2 ? 'h3' : 'h4') : 'p', { class: b.kind == 'li' ? 'pr-sum-li' : 'pr-sum-p' }, ...kids)
+            }))
+        tx._box = box
+        const handle = splitHandle(tx._cols)
+        tx._handle = handle
+        tx._cols.prepend(box, handle)
+        if (tx._badges != null && !tx._badges.querySelector('[data-key=sum]')) tx._badges.append(badge('摘要', 'sum'))
+    }
+
+    /** 依 VIEW 顯示 / 隱藏逐字稿本文與摘要 @param {HTMLElement} tx */
+    #applyViews(tx) {
+        if (tx._body == null) return
+        const showTx = VIEW.tx, showSum = VIEW.sum && tx._box != null
+        tx._body.hidden = !showTx
+        tx._head.hidden = !showTx
+        if (tx._box) tx._box.hidden = !showSum
+        if (tx._handle) tx._handle.hidden = !(showTx && showSum)
+        tx._cols.classList.toggle('both', showTx && showSum)
+        tx.hidden = !showTx && !showSum
+        if (showTx) this.#updateTx(PreachPlayer.s, tx, true)
+    }
+
+    /**
+     * 放大視窗標題旁的 上一段 / 下一段：換成同一位講員的前 / 後一段講道，並讓背後的卡片也跟著換
+     * @param {DPreachNow} now
+     */
+    #focusNav(now) {
+        const nav = now.nav
+        if (nav == null || (nav.prev == null && nav.next == null)) return null
+        const step = async (lk, btn) => {
+            btn.disabled = true
+            try {
+                const sermon = await querySermonAsync(nav.bookid, lk.engs, +lk.chap, +lk.sec, nav.gb)
+                const t = sermon?.tracks?.[0]
+                if (t == null) return
+                nav.go(lk)
+                document.querySelector('.pr-focus')?._close?.()
+                this.#openFocus({ url: t.url, label: t.label, speaker: sermon.speaker, title: sermon.title,
+                    nav: { ...nav, prev: sermon.prev, next: sermon.next } })
+            } catch (err) { console.warn('換講道失敗', err) }
+            finally { btn.disabled = false }
+        }
+        const prev = el('button', { class: 'au-chip pr-focus-nav', type: 'button', disabled: nav.prev == null, onclick: e => step(nav.prev, e.currentTarget) }, icon('angle-left'), ' 上一段')
+        const next = el('button', { class: 'au-chip pr-focus-nav', type: 'button', disabled: nav.next == null, onclick: e => step(nav.next, e.currentTarget) }, '下一段 ', icon('angle-right'))
+        return el('span', { class: 'pr-badges' }, prev, next)
     }
 
     /**
@@ -350,6 +455,10 @@ export class FhlInfoPreach {
         const lastFocus = document.activeElement
 
         const tx = el('div', { class: 'pr-tx pr-tx-focus', 'data-url': now.url })
+        // 標題旁的 逐字稿 / 摘要 徽章 (與卡片上的共用同一個開關；摘要徽章等摘要載入後才加)
+        const fbadges = el('span', { class: 'pr-badges' }, badge('逐字稿', 'tx'))
+        tx._badges = fbadges
+        tx._applyViews = () => this.#applyViews(tx)
         const playBtn = el('button', { class: 'pr-play', type: 'button', onclick: () => isCur() ? p.toggle() : p.playTrack(now) })
         const cur = el('span', { class: 'au-time' })
         const remain = el('span', { class: 'au-time' })
@@ -365,6 +474,8 @@ export class FhlInfoPreach {
             el('div', { class: 'pr-focus-head' },
                 el('div', { class: 'pr-focus-title' },
                     el('span', { class: 'pr-speaker', text: now.speaker }),
+                    fbadges,
+                    this.#focusNav(now),
                     el('span', { class: 'pr-range', text: `${now.title}${now.label ? `（${now.label}）` : ''}` })),
                 closeBtn),
             el('div', { class: 'pr-focus-ctl' },
@@ -493,6 +604,9 @@ export class FhlInfoPreach {
     /** @param {PreachPlayer} p @param {HTMLElement} root */
     #updateTime(p, root) {
         const m = p.media
+        // 播放時，沒在播的另一位講員的卡片縮到只剩標題 (點標題可展開)
+        const playingCard = p.cur != null && (p.isPlaying || p.media.currentTime > 0) ? [...root._r.cards.querySelectorAll('.pr-card')].find(c => c.querySelector('.pr-track.on')) : null
+        for (const c of root._r.cards.querySelectorAll('.pr-card')) c.classList.toggle('pr-min', playingCard != null && c != playingCard)
         const d = m.duration
         for (const row of root.querySelectorAll('.pr-track.on')) {
             if (!row._seeking) {

@@ -35,6 +35,8 @@ function noteOf(text) {
 
 /** @type {Map<string, {file:string, ver:number, status:string}>} key = 10/59/N59_1_12_1_13 */
 const picked = new Map()
+/** @type {Map<string, string>} key → 摘要 md 檔 */
+const summaries = new Map()
 for (const speaker of fs.readdirSync(src)) {
     const bookid = SPEAKERS[speaker]
     if (bookid == null) continue
@@ -44,6 +46,9 @@ for (const speaker of fs.readdirSync(src)) {
         const abs = path.join(src, speaker, dir)
         if (!fs.statSync(abs).isDirectory()) continue
         for (const f of fs.readdirSync(abs)) {
+            // 摘要 N59_1_1_1_1-ver-summary.md：對應同名錄音，時間用 [mm:ss] 標記 (試作)
+            const sm = f.match(/^(.+?)(?:-ver\d*)?-ver-summary\.md$/)
+            if (sm != null) { summaries.set(`${bookid}/${+m[1]}/${sm[1]}`, path.join(abs, f)); continue }
             if (!f.endsWith('.vtt') || f.endsWith('.orig.vtt')) continue
             const file = path.join(abs, f)
             const text = fs.readFileSync(file, 'utf8').replace(/\r\n?/g, '\n')
@@ -68,4 +73,8 @@ for (const key of [...picked.keys()].sort((a, b) => a.localeCompare(b, 'en', { n
     index[key] = status
 }
 fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify(index, null, 1) + '\n')
+const sumKeys = [...summaries.keys()].filter(k => k in index).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+for (const k of sumKeys) fs.copyFileSync(summaries.get(k), path.join(out, k + '.summary.md'))
+fs.writeFileSync(path.join(out, 'summaries.json'), JSON.stringify(sumKeys, null, 1) + '\n')
+console.log(`${sumKeys.length} 篇摘要`)
 console.log(`${Object.keys(index).length} 篇逐字稿 → ${path.relative(repo, out)}`)
