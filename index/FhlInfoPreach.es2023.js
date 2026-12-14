@@ -398,11 +398,14 @@ export class FhlInfoPreach {
         let md
         try { md = await loadSummaryAsync(now.url) } catch (err) { console.warn('摘要載入失敗', err); return }
         const p = PreachPlayer.s
+        // 時間標記從對到的那段逐字稿開頭播 (標記是取整的秒)；逐字稿相連的幾段併成一顆 02:44–03:29，兩端各自可點
+        const tBtn = a => el('button', { class: 'pr-sum-t', type: 'button', title: '從這裡播放', onclick: () => { tx._userAt = 0; p.playAt(now, a.at ?? a.sec) } }, a.v)
         const box = el('div', { class: 'pr-sum', tabindex: '0', 'aria-label': '摘要', hidden: true },
-            ...parseSummary(md).map(b => {
+            ...parseSummary(md, tx._cues).map(b => {
                 const kids = b.parts.map(a => a.t == 'b' ? el('b', { text: a.v })
-                    : a.t == 'time' ? el('button', { class: 'pr-sum-t', type: 'button', title: '從這裡播放', onclick: () => { tx._userAt = 0; p.playAt(now, a.sec) } }, a.v)
-                        : document.createTextNode(a.v))
+                    : a.t == 'time' ? tBtn(a)
+                        : a.t == 'range' ? el('span', { class: 'pr-sum-range', title: `逐字稿連續 ${a.n} 段` }, tBtn(a.from), '–', tBtn(a.to))
+                            : document.createTextNode(a.v))
                 return el(b.kind == 'h' ? (b.level <= 2 ? 'h3' : 'h4') : 'p', { class: b.kind == 'li' ? 'pr-sum-li' : 'pr-sum-p' }, ...kids)
             }))
         tx._box = box

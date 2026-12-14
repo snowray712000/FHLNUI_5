@@ -479,7 +479,8 @@
 .pr-sum-p { margin: 4px 0; }
 .pr-sum-li { margin: 6px 0; padding-left: 1em; text-indent: -1em; }
 .pr-sum-li::before { content: '・'; }
-.au-panel .pr-sum-t {
+.au-panel .pr-sum-t,
+.au-panel .pr-sum-range {
     display: inline-block;
     margin: 0 2px;
     padding: 0 5px;
@@ -491,6 +492,10 @@
     line-height: 1.6;
 }
 .au-panel .pr-sum-t:hover { text-decoration: underline; }
+/* 逐字稿相連的幾段：一顆 02:44–03:29，不在中間換行，兩端各自可點。
+   text-indent 歸零：inline-block 會繼承 .pr-sum-li 懸掛縮排的 -1em，裡面的字整個往左跑 (button 有瀏覽器預設的 0，所以單顆的沒事) */
+.au-panel .pr-sum-range { padding: 0 2px; white-space: nowrap; text-indent: 0; }
+.au-panel .pr-sum-range > .pr-sum-t { margin: 0; padding: 0 3px; background: none; }
 .pr-tx-focus .pr-sum { flex: 1; max-height: none; }
 .pr-tx-focus .pr-sum > * { max-width: 48em; margin-left: auto; margin-right: auto; }
 .pr-tx-views { align-self: flex-start; }

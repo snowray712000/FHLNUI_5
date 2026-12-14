@@ -251,18 +251,80 @@ export function inlineParts(line) {
 }
 
 /**
- * 摘要 md → 區塊：標題 `## x`、清單 `- x`、段落
- * @param {string} md @returns {{kind:'h'|'li'|'p', level?:number, parts:ReturnType<typeof inlineParts>}[]}
+ * 摘要的時間標記是逐字稿某段開始的秒數取整 ([02:44] ↔ 02:44.780 那段)：取開始時間最接近的一段，差 1.5 秒以上算對不到 (-1)
+ * @param {DVttCue[]} cues 依 start 排好 @param {number} sec
  */
-export function parseSummary(md) {
+export function cueIndexOfMark(cues, sec) {
+    if (!(sec >= 0) || !Array.isArray(cues)) return -1
+    const i = cueIndexAt(cues, sec)
+    let re = -1, best = 1.5
+    for (const j of [i, i + 1]) {
+        const d = Math.abs((cues[j]?.start ?? Infinity) - sec)
+        if (d < best) { best = d; re = j }
+    }
+    return re
+}
+
+/**
+ * @typedef {{t:'time', v:string, sec:number, i?:number, at?:number}} DSumTime i 對到逐字稿第幾段 (-1 對不到)；at 點了從幾秒播
+ * @typedef {{t:'text'|'b', v:string} | DSumTime | {t:'range', from:DSumTime, to:DSumTime, n:number}} DSumPart
+ */
+const RANGE_DASH = /^\s*[-–—~～]\s*$/
+/**
+ * 一行裡接連出現 (中間只隔空白) 的時間標記，對到逐字稿相連的段落就併成範圍：
+ * [02:20] [02:44] [02:55] [03:13] [03:29] 是第 8、10、11、12、13 段 → [02:20] [02:44]–[03:29]。
+ * 原文已寫成 [02:44]-[03:29] 的也當範圍。時間標記另加 i 與 at (對到的段落開始時間，對不到用標記本身)
+ * @param {DSumPart[]} parts inlineParts 的結果 @param {DVttCue[]} cues
+ * @returns {DSumPart[]}
+ */
+export function groupTimeMarks(parts, cues) {
+    /** @param {DSumTime} a */
+    const mark = a => { const i = cueIndexOfMark(cues, a.sec); return { ...a, i, at: i >= 0 ? cues[i].start : a.sec } }
     const re = []
+    for (let k = 0; k < parts.length;) {
+        if (parts[k].t != 'time') { re.push(parts[k++]); continue }
+        // 收一串：標記之間只能是空白、什麼都沒有、或 - (原文寫的範圍)
+        const marks = [mark(/** @type {DSumTime} */(parts[k]))], dash = []
+        let j = k + 1
+        for (; ;) {
+            const sep = parts[j]?.t == 'text' ? parts[j] : null
+            const isDash = sep != null && RANGE_DASH.test(sep.v)
+            const next = parts[sep == null ? j : j + 1]
+            if (next?.t != 'time' || (sep != null && !isDash && !/^\s*$/.test(sep.v))) break
+            dash.push(isDash)
+            marks.push(mark(/** @type {DSumTime} */(next)))
+            j += sep == null ? 1 : 2
+        }
+        let s = 0
+        for (let m = 1; m <= marks.length; m++) {
+            const prev = marks[m - 1], cur = marks[m]
+            if (cur != null && (dash[m - 1] || (prev.i >= 0 && cur.i == prev.i + 1))) continue
+            if (s > 0) re.push({ t: 'text', v: ' ' })
+            const from = marks[s]
+            re.push(m - s == 1 ? from : { t: 'range', from, to: prev, n: from.i >= 0 && prev.i >= from.i ? prev.i - from.i + 1 : m - s })
+            s = m
+        }
+        k = j
+    }
+    return re
+}
+
+/**
+ * 摘要 md → 區塊：標題 `## x`、清單 `- x`、段落
+ * @param {string} md
+ * @param {DVttCue[]} [cues] 給了就把對到逐字稿相連段落的時間標記併成範圍 (groupTimeMarks)
+ * @returns {{kind:'h'|'li'|'p', level?:number, parts:DSumPart[]}[]}
+ */
+export function parseSummary(md, cues) {
+    const re = []
+    const parts = s => cues == null ? inlineParts(s) : groupTimeMarks(inlineParts(s), cues)
     for (const raw of String(md ?? '').replace(/\r\n?/g, '\n').split('\n')) {
         const line = raw.trim()
         if (line == '') continue
         const h = line.match(/^#{1,6}\s+(.*)$/)
-        if (h) re.push({ kind: 'h', level: line.match(/^#+/)[0].length, parts: inlineParts(h[1]) })
-        else if (/^[-*]\s+/.test(line)) re.push({ kind: 'li', parts: inlineParts(line.replace(/^[-*]\s+/, '')) })
-        else re.push({ kind: 'p', parts: inlineParts(line) })
+        if (h) re.push({ kind: 'h', level: line.match(/^#+/)[0].length, parts: parts(h[1]) })
+        else if (/^[-*]\s+/.test(line)) re.push({ kind: 'li', parts: parts(line.replace(/^[-*]\s+/, '')) })
+        else re.push({ kind: 'p', parts: parts(line) })
     }
     return re
 }
