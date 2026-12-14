@@ -5,7 +5,7 @@ import { TPPageState } from './TPPageState.es2023.js'
 import { formatTime } from './AudioBibleVersions.es2023.js'
 import { MediaNowPlaying } from './MediaNowPlaying.es2023.js'
 import { el, icon } from './auDom.es2023.js'
-import { hasVttAsync, loadVttAsync, cueIndexAt, transcriptText, loadPassageAsync, formatClock, isLongVtt, hasSummaryAsync, loadSummaryAsync, parseSummary } from './PreachVtt.es2023.js'
+import { hasVttAsync, loadVttAsync, cueIndexAt, transcriptText, loadPassageAsync, formatClock, isLongVtt, hasSummaryAsync, loadSummaryAsync, parseSummary, summaryModifiedOf } from './PreachVtt.es2023.js'
 import { copy_text_to_clipboard } from './copy_text_to_clipboard_es2023.js'
 
 /**
@@ -381,6 +381,8 @@ export class FhlInfoPreach {
         const expand = isFocus ? null : el('button', { class: 'au-chip pr-tx-expand', type: 'button', title: '放大成接近全畫面，專心看講道', onclick: () => this.#openFocus(now) },
             icon('expand'), ' 放大')
         const head = el('div', { class: 'pr-tx-head' }, el('span', { class: 'pr-tx-note', text: note.join('；'), title: note.join('；') }),
+            // 最後修改日期 (gen 由來源檔修改時間寫進 NOTE modified)：獨立一塊不縮，說明列太窄時縮的是前面的說明
+            m.modified ? el('span', { class: 'pr-tx-date', text: `最後修改 ${m.modified}` }) : null,
             el('span', { class: 'pr-tx-tools' }, copyGrp, follow, expand))
         const cols = el('div', { class: 'pr-tx-cols' }, body)
         tx.replaceChildren(head, cols)
@@ -408,6 +410,8 @@ export class FhlInfoPreach {
                             : document.createTextNode(a.v))
                 return el(b.kind == 'h' ? (b.level <= 2 ? 'h3' : 'h4') : 'p', { class: b.kind == 'li' ? 'pr-sum-li' : 'pr-sum-p' }, ...kids)
             }))
+        const date = summaryModifiedOf(md)
+        if (date) box.append(el('p', { class: 'pr-sum-date', text: `摘要最後修改 ${date}` }))
         tx._box = box
         const handle = splitHandle(tx._cols)
         tx._handle = handle

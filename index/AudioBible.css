@@ -454,7 +454,8 @@
 .pr-tx-focus .pr-cue { max-width: calc(48em + 5em); margin: 0 auto; }
 /* 逐字稿說明列：工具多了會換行；說明文字只佔一行，放不下就 … (全文在滑鼠提示) */
 .pr-tx-head { flex-wrap: wrap; }
-.pr-tx-note { flex: 1 1 8em; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-tx-note { flex: 1 1 2em; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-tx-date { flex: none; white-space: nowrap; color: var(--au-fg-subtle); font-variant-numeric: tabular-nums; }
 .pr-tx-tools { flex-wrap: wrap; }
 /* 複製｜⏱ 併成一組 */
 .pr-tx-copygrp { display: inline-flex; }
@@ -478,6 +479,8 @@
 .pr-sum h3 { font-size: 1.1em; }
 .pr-sum-p { margin: 4px 0; }
 .pr-sum-li { margin: 6px 0; padding-left: 1em; text-indent: -1em; }
+/* 摘要最後修改日期 (檔案第一行的 <!-- modified: -->)：放最後、小字淡色 */
+.pr-sum-date { margin: 10px 0 2px; color: var(--au-fg-subtle); font-size: .85em; text-align: right; }
 .pr-sum-li::before { content: '・'; }
 .au-panel .pr-sum-t,
 .au-panel .pr-sum-range {

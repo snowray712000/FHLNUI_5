@@ -214,7 +214,7 @@ export async function loadPassageAsync(url, gb = false) {
 }
 
 
-// ---- 摘要 (試作)：{key}.summary.md，文中 [mm:ss] 是時間標記，點了跳到那裡 ----
+// ---- 摘要 (試作)：{key}-summary.md，文中 [mm:ss] 是時間標記，點了跳到那裡 ----
 /** @type {Promise<string[]>|null} */
 let sumIndexP = null
 /** 這個錄音有沒有摘要 @param {string} url */
@@ -226,7 +226,7 @@ export async function hasSummaryAsync(url) {
 }
 /** @param {string} url @returns {Promise<string>} md 全文 */
 export function loadSummaryAsync(url) {
-    return fetchTextAsync(ROOT + vttKeyOfUrl(url) + '.summary.md', { timeout: 20000 })
+    return fetchTextAsync(ROOT + vttKeyOfUrl(url) + '-summary.md', { timeout: 20000 })
 }
 
 /** "[01:24]" 內的 "01:24" / "1:02:03" → 秒；不合格式 NaN @param {string} s */
@@ -315,12 +315,17 @@ export function groupTimeMarks(parts, cues) {
  * @param {DVttCue[]} [cues] 給了就把對到逐字稿相連段落的時間標記併成範圍 (groupTimeMarks)
  * @returns {{kind:'h'|'li'|'p', level?:number, parts:DSumPart[]}[]}
  */
+/** 摘要的最後修改日期 (gen 寫在第一行的 <!-- modified: 2026-12-12 -->)，沒有回 '' @param {string} md */
+export function summaryModifiedOf(md) {
+    return String(md ?? '').match(/^\s*<!--\s*modified:\s*([^\s>]+)\s*-->/)?.[1] ?? ''
+}
+
 export function parseSummary(md, cues) {
     const re = []
     const parts = s => cues == null ? inlineParts(s) : groupTimeMarks(inlineParts(s), cues)
     for (const raw of String(md ?? '').replace(/\r\n?/g, '\n').split('\n')) {
         const line = raw.trim()
-        if (line == '') continue
+        if (line == '' || /^<!--.*-->$/.test(line)) continue // gen 寫的 <!-- modified: 日期 -->
         const h = line.match(/^#{1,6}\s+(.*)$/)
         if (h) re.push({ kind: 'h', level: line.match(/^#+/)[0].length, parts: parts(h[1]) })
         else if (/^[-*]\s+/.test(line)) re.push({ kind: 'li', parts: parts(line.replace(/^[-*]\s+/, '')) })
