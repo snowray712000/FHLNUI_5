@@ -203,6 +203,8 @@ export class FhlInfoPreach {
     static #s = null
     /** @returns {FhlInfoPreach} */
     static get s() { if (!this.#s) this.#s = new FhlInfoPreach(); return this.#s }
+    /** @type {ResizeObserver|null} 目前講道分頁的 #fhlInfoContent */
+    #ro = null
 
     /**
      * @param {TPPageState} ps
@@ -228,6 +230,12 @@ export class FhlInfoPreach {
         )
         root._r = r
         dom[0].replaceChildren(root)
+        // 右側變高 / 變寬 (拖分隔條、視窗)：摘要 / 逐字稿框重新配高度
+        this.#ro?.disconnect()
+        this.#ro = root._ro = new ResizeObserver(() => {
+            if (root.isConnected) for (const tx of root.querySelectorAll('.pr-tx')) this.#fitCols(tx)
+        })
+        this.#ro.observe(dom[0])
         p.onChange = () => { if (root.isConnected) this.#update(p, root) }
         p.onTime = () => { if (root.isConnected) this.#updateTime(p, root) }
         this.#update(p, root)
@@ -372,7 +380,7 @@ export class FhlInfoPreach {
         const copyGrp = el('span', { class: 'pr-tx-copygrp' }, copyBtn, timeBtn)
         const expand = isFocus ? null : el('button', { class: 'au-chip pr-tx-expand', type: 'button', title: '放大成接近全畫面，專心看講道', onclick: () => this.#openFocus(now) },
             icon('expand'), ' 放大')
-        const head = el('div', { class: 'pr-tx-head' }, el('span', { class: 'pr-tx-note', text: note.join('；') }),
+        const head = el('div', { class: 'pr-tx-head' }, el('span', { class: 'pr-tx-note', text: note.join('；'), title: note.join('；') }),
             el('span', { class: 'pr-tx-tools' }, copyGrp, follow, expand))
         const cols = el('div', { class: 'pr-tx-cols' }, body)
         tx.replaceChildren(head, cols)
@@ -414,7 +422,42 @@ export class FhlInfoPreach {
         if (tx._handle) tx._handle.hidden = !(showTx && showSum)
         tx._cols.classList.toggle('both', showTx && showSum)
         tx.hidden = !showTx && !showSum
+        this.#fitCols(tx)
         if (showTx) this.#updateTx(PreachPlayer.s, tx, true)
+    }
+
+    /**
+     * 摘要 / 逐字稿框的高度：從錄音列到框底剛好放得進右側可見高度 (#fhlInfoContent)。
+     * 框比可見範圍高時，會有一截藏在外層捲動下面，內層捲到底還看不到最後幾段 (兩層捲軸)。
+     * 放大視窗不在 #fhlInfoContent 裡，不用 (它自己撐滿)
+     * @param {HTMLElement} tx
+     */
+    #fitCols(tx) {
+        const cols = tx._cols
+        const sc = tx.closest('#fhlInfoContent')
+        if (cols == null || sc == null || tx.hidden) return
+        const ro = tx.closest('.pr-panel')?._ro
+        if (ro != null && !tx._fitWatch) { tx._fitWatch = true; ro.observe(tx._head) } // 說明列換行、字變大
+        const row = tx.parentElement?.querySelector(':scope > .pr-track') ?? tx
+        const above = cols.getBoundingClientRect().top - row.getBoundingClientRect().top
+        const h = Math.max(220, Math.floor(sc.clientHeight - above - 12))
+        if (cols._h != h) { cols._h = h; cols.style.setProperty('--pr-cols-h', h + 'px') }
+    }
+
+    /**
+     * 開始播放時：這張卡片從錄音列到摘要 / 逐字稿框底，若不是整個在右側可見範圍內，捲外層讓它整個看得到
+     * @param {HTMLElement} card
+     */
+    #revealCard(card) {
+        const sc = card.closest('#fhlInfoContent')
+        const row = card.querySelector('.pr-track.on')
+        if (sc == null || row == null) return
+        const cols = row.parentElement.querySelector('.pr-tx:not([hidden]) .pr-tx-cols')
+        const r = sc.getBoundingClientRect()
+        const top = row.getBoundingClientRect().top
+        const bottom = (cols ?? row).getBoundingClientRect().bottom
+        if (top >= r.top && bottom <= r.bottom) return
+        sc.scrollTo({ top: sc.scrollTop + top - r.top - 6, behavior: 'smooth' })
     }
 
     /**
@@ -607,6 +650,10 @@ export class FhlInfoPreach {
         // 播放時，沒在播的另一位講員的卡片縮到只剩標題 (點標題可展開)
         const playingCard = p.cur != null && (p.isPlaying || p.media.currentTime > 0) ? [...root._r.cards.querySelectorAll('.pr-card')].find(c => c.querySelector('.pr-track.on')) : null
         for (const c of root._r.cards.querySelectorAll('.pr-card')) c.classList.toggle('pr-min', playingCard != null && c != playingCard)
+        if (playingCard !== (root._playingCard ?? null)) { // 換了在播的卡片 (開始播放)
+            root._playingCard = playingCard
+            if (playingCard != null) this.#revealCard(playingCard)
+        }
         const d = m.duration
         for (const row of root.querySelectorAll('.pr-track.on')) {
             if (!row._seeking) {

@@ -295,6 +295,9 @@
 .pr-track.on .pr-track-label { color: var(--au-accent); }
 .pr-err { color: var(--au-warn-fg); }
 .pr-prog { gap: 8px; }
+/* 窄時進度條讓位 (range 預設約 130px 寬不縮)，時間不斷行 */
+.pr-prog .au-time { flex: none; white-space: nowrap; }
+.pr-prog .au-bar { min-width: 0; width: 0; }
 .pr-dl { flex: none; padding: 6px; }
 .pr-now .pr-track { border: 1px solid var(--au-accent); }
 .pr-nav {
@@ -449,8 +452,9 @@
 .pr-tx-focus .pr-tx-body { flex: 1; max-height: none; }
 /* 很寬時，一行太長不好讀：文字欄最寬 48 字，置中 */
 .pr-tx-focus .pr-cue { max-width: calc(48em + 5em); margin: 0 auto; }
-/* 逐字稿說明列：工具多了會換行 */
+/* 逐字稿說明列：工具多了會換行；說明文字只佔一行，放不下就 … (全文在滑鼠提示) */
 .pr-tx-head { flex-wrap: wrap; }
+.pr-tx-note { flex: 1 1 8em; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pr-tx-tools { flex-wrap: wrap; }
 /* 複製｜⏱ 併成一組 */
 .pr-tx-copygrp { display: inline-flex; }
@@ -504,7 +508,8 @@
 .au-panel .pr-badge { flex: none; padding: 1px 8px; font-size: calc(12px * var(--ui-k, 1)); }
 
 /* 摘要 | 逐字稿 併排 (左右)，中間 .pr-split 可拖 */
-.pr-tx-cols { display: flex; align-items: stretch; height: min(55vh, calc(26em * var(--ui-k, 1))); min-height: 0; }
+/* 高度 --pr-cols-h 由 #fitCols 量：從錄音列到框底剛好放得進右側可見高度，不會有一截藏在外層捲動下面 */
+.pr-tx-cols { display: flex; align-items: stretch; height: var(--pr-cols-h, min(55vh, calc(26em * var(--ui-k, 1)))); min-height: 0; }
 .pr-tx-cols > .pr-sum { flex: 1 1 0; max-height: none; min-width: 0; }
 .pr-tx-cols > .pr-tx-body { flex: 1 1 0; max-height: none; min-width: 0; }
 .pr-tx-cols.both > .pr-sum { flex: 0 0 calc(var(--pr-sum-w, 50%) - 5px); }
@@ -533,16 +538,19 @@
 /* 窄：上下排 (摘要在上)，高度比例 --pr-sum-h。用 container query，看的是右側面板寬，不是視窗寬 */
 .pr-tx { container-type: inline-size; }
 @container (max-width: 560px) {
-    .pr-tx-cols { flex-direction: column; height: min(80vh, calc(46em * var(--ui-k, 1))); }
+    .pr-tx-cols { flex-direction: column; height: var(--pr-cols-h, min(70vh, calc(40em * var(--ui-k, 1)))); }
     .pr-tx-cols.both > .pr-sum { flex: 0 0 calc(var(--pr-sum-h, 50%) - 5px); }
     .pr-split { width: auto; height: 10px; cursor: row-resize; }
     .pr-split::before { width: 36px; height: 4px; }
 }
 @media (pointer: coarse) { @container (max-width: 560px) { .pr-split { width: auto; height: 24px; } } }
 
-/* 很窄時，時間放在文字上方，文字才有完整寬度 (不被左邊的時間欄擠成窄窄一條) */
+/* 窄：省寬度但不多佔高度。時間欄只留數字寬、間距與內距縮小 (時間不移到文字上方：每段多一行，看得到的字反而少) */
+.pr-cards { container-type: inline-size; }
 @container (max-width: 460px) {
-    .pr-cue { flex-direction: column; gap: 0; padding: 4px 10px 6px; }
-    .au-panel .pr-cue-t { text-align: left; min-width: 0; line-height: 1.4; padding: 0; }
+    .pr-card { padding: 8px 10px; gap: 8px; }
+    .pr-cue { gap: 6px; padding: 5px 8px; }
+    .au-panel .pr-cue-t { min-width: 2.9em; }
+    .pr-sum { padding: 4px 8px; }
     .pr-sum-li { padding-left: .8em; text-indent: -.8em; }
 }
