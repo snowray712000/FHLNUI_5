@@ -5,8 +5,11 @@ import { TPPageState } from './TPPageState.es2023.js'
 import { formatTime } from './AudioBibleVersions.es2023.js'
 import { MediaNowPlaying } from './MediaNowPlaying.es2023.js'
 import { el, icon } from './auDom.es2023.js'
-import { hasVttAsync, loadVttAsync, cueIndexAt, transcriptText, loadPassageAsync, formatClock, isLongVtt, hasSummaryAsync, loadSummaryAsync, parseSummary, summaryModifiedOf } from './PreachVtt.es2023.js'
+import { hasVttAsync, loadVttAsync, cueIndexAt, transcriptText, loadPassageAsync, formatClock, isLongVtt, hasSummaryAsync, loadSummaryAsync, parseSummary, summaryModifiedOf, vttKeyOfUrl } from './PreachVtt.es2023.js'
 import { copy_text_to_clipboard } from './copy_text_to_clipboard_es2023.js'
+import { copyShare } from './shareButtons.es2023.js'
+import { BookRegistry } from './BookRegistry.es2023.js'
+import { preachUrlOfKey, preachShareParams, preachShareLabel, peekPreachRequest, clearPreachRequest } from './preachLink.es2023.js'
 
 /**
  * 講道分頁 (FhlInfoContent 的 fhlInfoPreach，第一次切到時才載入)。取代舊的 static/preach_api/preach_api.js。
@@ -18,6 +21,8 @@ import { copy_text_to_clipboard } from './copy_text_to_clipboard_es2023.js'
  * - 讀經換節時整個重建，但正在播的不會停；若它不在新的卡片裡，上方顯示「正在播放」
  * - 有逐字稿 (index/preach_vtt/，PreachVtt.es2023.js) 的錄音多一個「逐字稿」按鈕，展開在錄音下方：
  *   點某段從那裡播、播放時目前那段反白並跟著捲 (使用者自己捲動後暫停跟隨幾秒)
+ * - 講員旁「分享」「分享 MD」：複製 `#/bible/雅1:12?preach=10/59/N59_1_12_1_13&t=330` (正在聽的那篇、聽到的秒數)；
+ *   別人打開，hash_change_on_initial 切到這個分頁，卡片載入後 #playRequest 從那一秒播 (preachLink.es2023.js)
  */
 
 const TAB_ID = 'fhlInfoPreach'
@@ -26,13 +31,20 @@ const RATES = [0.75, 1, 1.25, 1.5, 2]
 /** 逐字稿 / 摘要要不要顯示 (全部講道共用，點卡片標題旁的徽章切換) */
 const VIEW = { tx: true, sum: true }
 try { VIEW.tx = localStorage.getItem('fhlPreachShowTx') != '0'; VIEW.sum = localStorage.getItem('fhlPreachShowSum') != '0' } catch { /* 不可用就用預設 */ }
-/** 卡片標題旁的小徽章：有逐字稿 / 摘要就會出現，點了切換顯示 @param {string} name @param {'tx'|'sum'} key */
+/**
+ * 卡片標題旁的小徽章：有逐字稿 / 摘要就會出現，點了切換顯示
+ * 建立時就帶目前狀態：卡片要等每位講員都查完才放進畫面，逐字稿 / 摘要先載好時 applyAllViews 找不到還沒放進去的徽章
+ * @param {string} name @param {'tx'|'sum'} key
+ */
 function badge(name, key) {
-    return el('button', { class: 'au-chip pr-badge', type: 'button', 'data-key': key, title: `顯示 / 隱藏${name}`, onclick: () => {
+    const b = el('button', { class: 'au-chip pr-badge', type: 'button', 'data-key': key, title: `顯示 / 隱藏${name}`, onclick: () => {
         VIEW[key] = !VIEW[key]
         try { localStorage.setItem(key == 'tx' ? 'fhlPreachShowTx' : 'fhlPreachShowSum', VIEW[key] ? '1' : '0') } catch { /* 略 */ }
         applyAllViews()
     } }, name)
+    b.classList.toggle('on', VIEW[key])
+    b.setAttribute('aria-pressed', String(VIEW[key]))
+    return b
 }
 /** 摘要與逐字稿的分隔：寬夠就左右併排 (--pr-sum-w %)，窄就上下排 (--pr-sum-h %)，兩者分開記，全部講道共用 */
 const SUM_KEYS = { w: 'fhlPreachSumW', h: 'fhlPreachSumH' }
@@ -99,7 +111,17 @@ function querySermonAsync(bookid, engs, chap, sec, gb) {
     return cache.get(key)
 }
 
-/** @typedef {{url:string, label:string, speaker:string, title:string, nav?:{bookid:number, gb:number, prev:any, next:any, go:(lk:any)=>void}}} DPreachNow */
+/** @typedef {{url:string, label:string, speaker:string, title:string, ref?:string, nav?:{bookid:number, gb:number, prev:any, next:any, go:(lk:any)=>void}}} DPreachNow ref：分享連結的經文位置 (查到這篇的那節，`雅1:12`) */
+
+/**
+ * sc.php 的查詢位置 (卡片、上一段 / 下一段) → 網址的經文位置 `雅1:12` (繁體簡稱，hash 認得)；查不到書卷就空字串 (分享連結改用 `#/?preach=`)
+ * @param {{engs:string, chap:number|string, sec:number|string}} link
+ */
+function refOfLink(link) {
+    const book = BibleConstant.ENGLISH_BOOK_ABBREVIATIONS.indexOf(link?.engs) + 1
+    const name = book > 0 ? BookRegistry.nameShort(book, false) : ''
+    return name ? `${name}${+link.chap}:${+link.sec}` : ''
+}
 
 export class PreachPlayer {
     static #s = null
@@ -150,31 +172,40 @@ export class PreachPlayer {
 
     get isPlaying() { return !this.media.paused && !this.media.ended }
 
-    /** 點某個錄音：同一個就播放 / 暫停，不同就換過去並播放 @param {DPreachNow} now */
+    /**
+     * 點某個錄音：同一個就播放 / 暫停，不同就換過去並播放
+     * @param {DPreachNow} now
+     * @returns {Promise<boolean>} 有沒有開始播 (暫停 = false；瀏覽器不讓自動播放也是 false)
+     */
     playTrack(now) {
         if (this.cur?.url == now.url) {
-            if (this.isPlaying) this.media.pause()
-            else this.#play()
-            return
+            if (!this.isPlaying) return this.#play()
+            this.media.pause()
+            return Promise.resolve(false)
         }
         this.cur = now
         this.hasError = false
         this.media.src = now.url
         this.media.playbackRate = this.rate
-        this.#play()
+        const r = this.#play()
         this.onChange?.()
+        return r
     }
-    /** 從某個時間點播 (逐字稿點某段) @param {DPreachNow} now @param {number} t 秒 */
+    /**
+     * 從某個時間點播 (逐字稿點某段、分享連結)
+     * @param {DPreachNow} now @param {number} t 秒
+     * @returns {Promise<boolean>} 有沒有開始播；沒有時仍停在 t (按 ▶ 就從那裡播)
+     */
     playAt(now, t) {
         if (this.cur?.url == now.url) {
             if (this.media.readyState >= 1) this.media.currentTime = t
             else this.pendingSeek = t
-            this.#play()
+            const r = this.#play()
             this.onTime?.()
-            return
+            return r
         }
         this.pendingSeek = t
-        this.playTrack(now)
+        return this.playTrack(now)
     }
     toggle() {
         if (this.isPlaying) this.media.pause()
@@ -193,9 +224,13 @@ export class PreachPlayer {
         const d = this.media.duration
         if (isFinite(d)) this.media.currentTime = Math.min(d - 0.5, Math.max(0, ratio * d))
     }
+    /** @returns {Promise<boolean>} 有沒有開始播。開頁沒點過頁面時，瀏覽器不讓自動播放 (NotAllowedError)，不算錯 */
     #play() {
-        if (!this.media.getAttribute('src')) return
-        this.media.play().catch(err => { if (err.name != 'AbortError') console.warn('講道播放失敗', err) })
+        if (!this.media.getAttribute('src')) return Promise.resolve(false)
+        return this.media.play().then(() => true, err => {
+            if (err.name != 'AbortError' && err.name != 'NotAllowedError') console.warn('講道播放失敗', err)
+            return false
+        })
     }
 }
 
@@ -240,6 +275,8 @@ export class FhlInfoPreach {
         p.onTime = () => { if (root.isConnected) this.#updateTime(p, root) }
         this.#update(p, root)
 
+        // 網址帶的講道 (?preach=…&t=…)：卡片都回來後播。先看不取走，這次畫面若被下一次 render 取代，留給下一次
+        const req = peekPreachRequest()
         // 每位講員各自查；全部回來才決定要不要顯示「沒有講道」
         const slots = PREACH_BOOKS.map(() => el('div', { class: 'pr-slot' }))
         Promise.allSettled(PREACH_BOOKS.map((bookid, i) =>
@@ -248,11 +285,47 @@ export class FhlInfoPreach {
                 if (!root.isConnected) return
                 const n = results.filter(a1 => a1.status == 'fulfilled' && a1.value).length
                 const failed = results.some(a1 => a1.status == 'rejected')
-                if (n) r.cards.replaceChildren(...slots)
+                if (n) {
+                    r.cards.replaceChildren(...slots)
+                    // 逐字稿 / 摘要比其他講員先載好時，那時卡片還沒放進來，框高 (#fitCols) 沒量到：放進來後補量
+                    for (const tx of root.querySelectorAll('.pr-tx')) this.#fitCols(tx)
+                }
                 else r.cards.replaceChildren(el('div', { class: 'au-empty' },
                     failed ? '講道資料載入失敗，請檢查網路後再切換一次。' : '這節經文沒有講道錄音。'))
                 this.#update(p, root)
+                if (req != null && peekPreachRequest() === req) {
+                    clearPreachRequest(req)
+                    this.#playRequest(req, root)
+                }
             })
+    }
+
+    /**
+     * 分享連結要播的：在卡片裡找到這個錄音就用它 (講員、經文、逐字稿都在)，找不到 (經文位置對不上) 也照播，顯示在上方「正在播放」
+     * - 有逐字稿：同時按下「放大」，停在那一段 (使用者把逐字稿關了的話這次打開，不記住)
+     * - 瀏覽器不讓自動播放時，錄音已停在 t 秒，錄音列下方 (放大視窗是播放列下方) 提示按 ▶
+     * @param {import('./preachLink.es2023.js').DPreachRequest} req @param {HTMLElement} root
+     */
+    async #playRequest(req, root) {
+        const p = PreachPlayer.s
+        const url = preachUrlOfKey(req.key)
+        const row = [...root._r.cards.querySelectorAll('.pr-track')].find(a1 => a1.dataset.url == url)
+        /** @type {DPreachNow} */
+        const now = row?._now ?? { url, label: '', speaker: '', title: '講道錄音', ref: '' }
+        const started = p.playAt(now, req.t)
+        if (await hasVttAsync(url).catch(() => false) && root.isConnected) {
+            if (!VIEW.tx) { VIEW.tx = true; applyAllViews() }
+            this.#openFocus(now)
+        }
+        if (await started || !root.isConnected) return
+        const hint = () => el('div', { class: 'pr-link-hint', role: 'status' },
+            `瀏覽器不讓網頁自己開始播放：已停在 ${formatTime(req.t)}，按 `, icon('play'), ' 就從這裡聽。')
+        const hints = [hint()]
+        ;(root._r.cards.querySelector(`.pr-track[data-url="${CSS.escape(url)}"]`) ?? root._r.now).after(hints[0])
+        const ctl = document.querySelector('.pr-focus .pr-focus-ctl')
+        if (ctl != null) { hints.push(hint()); ctl.after(hints[1]) }
+        const off = () => { for (const h of hints) h.remove(); p.media.removeEventListener('play', off) }
+        p.media.addEventListener('play', off)
     }
 
     /**
@@ -268,7 +341,7 @@ export class FhlInfoPreach {
             this.#loadCardAsync(slot, bookid, { engs: lk.engs, chap: +lk.chap, sec: +lk.sec }, gb, root)
                 .finally(() => slot.classList.remove('pr-loading'))
         }
-        slot.replaceChildren(this.#card(sermon, go, { bookid, gb }))
+        slot.replaceChildren(this.#card(sermon, go, { bookid, gb, link }))
         this.#update(PreachPlayer.s, root)
         return true
     }
@@ -276,13 +349,16 @@ export class FhlInfoPreach {
     /** @param {import('./PreachSermon.es2023.js').DPreachSermon} s */
     #card(s, go, q) {
         const badges = el('span', { class: 'pr-badges' })
+        const ref = refOfLink(q.link)
+        /** @type {DPreachNow[]} */
+        const nows = s.tracks.map(t => ({ url: t.url, label: t.label, speaker: s.speaker, title: s.title, ref, nav: { bookid: q.bookid, gb: q.gb, prev: s.prev, next: s.next, go } }))
+        const tools = this.#shareButtons(nows) // 「放大」在有逐字稿時插到最前面 (#addExpand)
         return el('section', { class: 'pr-card' },
-            el('div', { class: 'pr-card-head', onclick: e => { if (!e.target.closest('.pr-badge')) e.currentTarget.parentElement.classList.toggle('pr-open') } },
-                el('div', { class: 'pr-who' }, el('span', { class: 'pr-speaker', text: s.speaker }), badges),
+            el('div', { class: 'pr-card-head', onclick: e => { if (!e.target.closest('.pr-badge, .pr-headbtn')) e.currentTarget.parentElement.classList.toggle('pr-open') } },
+                el('div', { class: 'pr-who' }, el('span', { class: 'pr-speaker', text: s.speaker }), badges, tools),
                 el('div', { class: 'pr-range', text: s.title })),
             s.outline.length ? el('div', { class: 'pr-outline' }, ...s.outline.map(a1 => el('div', { text: a1 }))) : null,
-            el('div', { class: 'pr-tracks' }, ...s.tracks.map(t =>
-                this.#trackWithTx({ url: t.url, label: t.label, speaker: s.speaker, title: s.title, nav: { bookid: q.bookid, gb: q.gb, prev: s.prev, next: s.next, go } }, badges))),
+            el('div', { class: 'pr-tracks' }, ...nows.map(now => this.#trackWithTx(now, badges, tools))),
             (s.prev || s.next) ? el('div', { class: 'pr-nav' },
                 el('button', { class: 'au-link', type: 'button', disabled: s.prev == null, onclick: () => go(s.prev) }, icon('angle-left'), ' 上一段'),
                 el('button', { class: 'au-link', type: 'button', disabled: s.next == null, onclick: () => go(s.next) }, '下一段 ', icon('angle-right'))) : null,
@@ -290,10 +366,59 @@ export class FhlInfoPreach {
     }
 
     /**
+     * 「分享」「分享 MD」：複製這篇講道的連結，打開就切到講道分頁從那一秒播
+     * - 這張卡片 (或放大視窗) 的錄音正在播 / 暫停在某處 → 那個錄音、那一秒；否則第一個錄音、從頭
+     * - MD：`[康來昌_雅各書1:12-13_5分30秒](…#/bible/雅1:12?preach=10/59/N59_1_12_1_13&t=330)`
+     * @param {DPreachNow[]} nows
+     */
+    #shareButtons(nows) {
+        const spec = () => {
+            const p = PreachPlayer.s
+            const cur = nows.find(a1 => a1.url == p.cur?.url)
+            const now = cur ?? nows[0]
+            const key = vttKeyOfUrl(now?.url)
+            if (key == null) return null
+            const t = cur != null ? Math.floor(p.media.currentTime || 0) : 0
+            return { label: preachShareLabel(now, t), ref: now.ref ?? '', params: preachShareParams(key, t) }
+        }
+        const mk = (asMd, text, title) => {
+            const txt = el('span', { text })
+            const b = el('button', { class: 'au-chip pr-headbtn pr-share', type: 'button', title }, icon('share-alt'), ' ', txt)
+            b.addEventListener('click', e => {
+                e.stopPropagation() // 不要收合 / 展開卡片
+                copyShare(spec, asMd).then(ok => {
+                    txt.textContent = ok ? '已複製' : '複製失敗'
+                    clearTimeout(b._t)
+                    b._t = setTimeout(() => { txt.textContent = text }, 1500)
+                })
+            })
+            return b
+        }
+        return el('span', { class: 'pr-head-tools' },
+            mk(false, '分享', '複製分享連結 (網址)：別人打開就切到講道分頁，從你現在聽到的地方播 (沒在聽就從頭)'),
+            mk(true, '分享 MD', '複製分享連結 (Markdown 格式)，例 [康來昌_雅各書1:12-13_5分30秒](…#/bible/雅1:12?preach=…&t=330)'))
+    }
+
+    /**
+     * 講員名字旁的「放大」(有逐字稿才有)：開專注視窗。放在標題列，逐字稿 / 摘要關著、卡片縮小時也看得到
+     * 一張卡片只放一顆；幾個錄音都有逐字稿 (台語 / 華語) 時，開正在播的那個，否則第一個
+     * @param {HTMLElement} tools 標題列的 .pr-head-tools (分享鈕那組) @param {DPreachNow} now
+     */
+    #addExpand(tools, now) {
+        (tools._txNows ??= []).push(now)
+        if (tools.querySelector('.pr-expand')) return
+        tools.prepend(el('button', { class: 'au-chip pr-headbtn pr-expand', type: 'button', title: '放大成接近全畫面，專心看講道 (逐字稿、摘要)', onclick: e => {
+            e.stopPropagation() // 不要收合 / 展開卡片
+            const list = tools._txNows
+            this.#openFocus(list.find(a1 => a1.url == PreachPlayer.s.cur?.url) ?? list[0])
+        } }, icon('expand'), ' 放大'))
+    }
+
+    /**
      * 錄音列 + (有逐字稿時) 逐字稿按鈕與展開區。逐字稿清單非同步查，查到才加按鈕
      * @param {DPreachNow} now
      */
-    #trackWithTx(now, badges) {
+    #trackWithTx(now, badges, tools) {
         const row = this.#trackRow(now)
         const wrap = el('div', { class: 'pr-track-wrap' }, row)
         hasVttAsync(now.url).then(has => {
@@ -302,6 +427,7 @@ export class FhlInfoPreach {
             tx._badges = badges
             tx._applyViews = () => this.#applyViews(tx)
             badges.append(badge('逐字稿', 'tx'))
+            if (tools != null) this.#addExpand(tools, now)
             wrap.append(tx)
             this.#fillTxAsync(tx, now)
         })
@@ -311,9 +437,8 @@ export class FhlInfoPreach {
     /**
      * 載入並畫出逐字稿
      * @param {HTMLElement} tx @param {DPreachNow} now
-     * @param {boolean} [isFocus] 在專注視窗裡 (不放「放大」鈕)
      */
-    async #fillTxAsync(tx, now, isFocus = false) {
+    async #fillTxAsync(tx, now) {
         tx.replaceChildren(el('div', { class: 'au-empty', text: '逐字稿載入中…' }))
         tx._loading = true
         let vtt
@@ -378,12 +503,10 @@ export class FhlInfoPreach {
             copyBtn._t = setTimeout(() => { copyText.textContent = ' 複製' }, 1500)
         })
         const copyGrp = el('span', { class: 'pr-tx-copygrp' }, copyBtn, timeBtn)
-        const expand = isFocus ? null : el('button', { class: 'au-chip pr-tx-expand', type: 'button', title: '放大成接近全畫面，專心看講道', onclick: () => this.#openFocus(now) },
-            icon('expand'), ' 放大')
         const head = el('div', { class: 'pr-tx-head' }, el('span', { class: 'pr-tx-note', text: note.join('；'), title: note.join('；') }),
             // 最後修改日期 (gen 由來源檔修改時間寫進 NOTE modified)：獨立一塊不縮，說明列太窄時縮的是前面的說明
             m.modified ? el('span', { class: 'pr-tx-date', text: `最後修改 ${m.modified}` }) : null,
-            el('span', { class: 'pr-tx-tools' }, copyGrp, follow, expand))
+            el('span', { class: 'pr-tx-tools' }, copyGrp, follow)) // 「放大」在講員名字旁 (#addExpand)
         const cols = el('div', { class: 'pr-tx-cols' }, body)
         tx.replaceChildren(head, cols)
         tx._head = head
@@ -482,7 +605,7 @@ export class FhlInfoPreach {
                 if (t == null) return
                 nav.go(lk)
                 document.querySelector('.pr-focus')?._close?.()
-                this.#openFocus({ url: t.url, label: t.label, speaker: sermon.speaker, title: sermon.title,
+                this.#openFocus({ url: t.url, label: t.label, speaker: sermon.speaker, title: sermon.title, ref: refOfLink(lk),
                     nav: { ...nav, prev: sermon.prev, next: sermon.next } })
             } catch (err) { console.warn('換講道失敗', err) }
             finally { btn.disabled = false }
@@ -499,6 +622,8 @@ export class FhlInfoPreach {
      */
     #openFocus(now) {
         document.querySelector('.pr-focus')?._close?.()
+        // 逐字稿、摘要都關著時按「放大」：打開逐字稿 (這次，不記住)，不然視窗是空的
+        if (!VIEW.tx && !VIEW.sum) { VIEW.tx = true; applyAllViews() }
         const p = PreachPlayer.s
         const m = p.media
         const isCur = () => p.cur?.url == now.url
@@ -525,6 +650,7 @@ export class FhlInfoPreach {
                 el('div', { class: 'pr-focus-title' },
                     el('span', { class: 'pr-speaker', text: now.speaker }),
                     fbadges,
+                    this.#shareButtons([now]),
                     this.#focusNav(now),
                     el('span', { class: 'pr-range', text: `${now.title}${now.label ? `（${now.label}）` : ''}` })),
                 closeBtn),
@@ -568,7 +694,7 @@ export class FhlInfoPreach {
         document.body.append(back)
         refresh()
         closeBtn.focus()
-        this.#fillTxAsync(tx, now, true).then(() => this.#updateTx(p, tx, true))
+        this.#fillTxAsync(tx, now).then(() => this.#updateTx(p, tx, true))
     }
 
     /** 跳到別的時間後 (seeked)：正在播的錄音的逐字稿，取消「使用者捲過暫停跟隨」，立刻捲到那段 */
@@ -624,6 +750,7 @@ export class FhlInfoPreach {
             el('a', { class: 'au-link pr-dl', href: now.url, target: '_blank', rel: 'noopener', download: true, title: '下載 mp3', 'aria-label': '下載 mp3' }, icon('download')),
         )
         row._bar = bar; row._cur = cur; row._remain = remain
+        row._now = now
         return row
     }
 

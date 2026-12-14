@@ -410,7 +410,6 @@
 /* 逐字稿本文是「內容大小」，跟經文字型大小走 */
 .pr-cue-text { font-size: var(--fontsize); line-height: 1.7; }
 .pr-tx-tools { display: flex; gap: 6px; flex: none; }
-.au-panel .pr-tx-expand { flex: none; }
 
 /* 講道分頁不限寬：拉寬右側時逐字稿跟著寬 (有聲聖經仍是 520px) */
 .au-panel.pr-panel { max-width: none; }
@@ -514,6 +513,18 @@
 .pr-who { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
 .pr-badges { display: inline-flex; gap: 4px; }
 .au-panel .pr-badge { flex: none; padding: 1px 8px; font-size: calc(12px * var(--ui-k, 1)); }
+/* 講員旁的 放大 / 分享 / 分享 MD：動作鈕 (不是開關，不會 .on；有圖示和徽章分開)。放大在這裡，逐字稿 / 摘要關著也看得到 */
+.pr-head-tools { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.au-panel .pr-headbtn { flex: none; padding: 1px 8px; font-size: calc(12px * var(--ui-k, 1)); white-space: nowrap; }
+/* 分享連結開頁時，瀏覽器不讓自動播放：錄音已停在那一秒，提示按 ▶ */
+.pr-link-hint {
+    margin: 4px 0 2px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--au-accent-bg);
+    color: var(--au-accent);
+    font-size: calc(12px * var(--ui-k, 1));
+}
 
 /* 摘要 | 逐字稿 併排 (左右)，中間 .pr-split 可拖 */
 /* 高度 --pr-cols-h 由 #fitCols 量：從錄音列到框底剛好放得進右側可見高度，不會有一截藏在外層捲動下面 */

@@ -14,6 +14,8 @@ import { splitHashQuery, resolveVersions, verEntriesOf, queryOnlyOf, searchOf, r
 import { queryDictionaryAndShowAtDialogAsync } from './queryDictionaryAndShowAtDialogAsync.es2023.js'
 import { SearchTool } from './SearchTool.es2023.js'
 import { testThenDoAsync } from './testThenDo.es2023.js'
+import { preachRequestOf, preachAddrOfKey, setPreachRequest } from './preachLink.es2023.js'
+import { triggerInfoTitleChanged } from './triggerGoEventWhenPageStateAddressChange.es2023.js'
 
 export async function hash_change_on_initial() {
     // - 使徒教父、次經的書卷表：選書選單、歷史記錄、hash 都要用，不管網址是什麼都先載入 (失敗只是少了那一類)
@@ -24,12 +26,21 @@ export async function hash_change_on_initial() {
 
     // - 只有參數、沒有經文：#/?ver=ESV → 經文留在原位置，只套參數 (docs/z261212c)
     //   ?search=愛 也是：經文不動，開搜尋對話框；?sn=G25 開字典
+    //   ?preach=10/59/N59_1_12_1_13 例外：經文跳到錄音那段 (由檔名推)，講道分頁才查得到這篇
     const qOnly = queryOnlyOf(location.hash) // 不先 decode：值裡的 %26 (&) 要在切開後才 decode
     if (qOnly != null) {
         const query = splitHashQuery(qOnly)
+        const preach = preachRequestOf(query.params)
+        const at = preach == null ? null : preachAddrOfKey(preach.key)
+        if (at != null) {
+            clearPassage()
+            const ps = TPPageState.s
+            ps.bookIndex = at.book; ps.chap = at.chap; ps.sec = at.sec
+        }
         apply_hash_versions(query.vers, TPPageState.s.bookIndex)
         history.replaceState(null, '', `#/bible/${hashTailOfPs()}`) // 網址列改回目前位置 (replaceState 不觸發 hashchange)
         run_hash_search(searchOf(query.params), query.params)
+        open_hash_preach(preach)
         return
     }
 
@@ -63,11 +74,13 @@ export async function hash_change_on_initial() {
     const applyVers = book => apply_hash_versions(query.vers, book)
     // - 譯本、搜尋只用一次：網址列拿掉 _譯本 / ver= / search=，免得之後換了譯本、重新整理又被網址蓋回去 (replaceState 不觸發 hashchange)
     const keyword = searchOf(query.params)
-    if (query.vers.length > 0 || keyword || query.params.sn != null) {
+    if (query.vers.length > 0 || keyword || query.params.sn != null || query.params.preach != null || query.params.t != null) {
         history.replaceState(null, '', `#/bible/${query.ref}${restQueryOf(query.params)}`)
     }
     // - 經文位置定了 (下面各分支) 之後、頁面好了才搜：搜尋範圍預設看正在讀的書卷；sn 只寫數字時也看書卷
     run_hash_search(keyword, query.params)
+    // - ?preach=…&t=330：切到講道分頁，卡片載入後從那一秒播 (講道分頁依經文位置查，下面各分支定好位置後才畫)
+    open_hash_preach(preachRequestOf(query.params))
 
     // - 使徒教父 (遺訓1:2)：不在 splitReference 的書名表裡
     const regAddr = BookRegistry.parseRef(hash2)
@@ -177,6 +190,32 @@ function run_hash_search(keyword, params) {
                 for (const jo of snsOf(params, TPPageState.s.bookIndex)) queryDictionaryAndShowAtDialogAsync(jo)
             }, 0)
         })
+}
+/**
+ * 網址帶的講道 (?preach=10/59/N59_1_12_1_13&t=330)：右側切到講道分頁，記下要播的；
+ * 講道分頁 (FhlInfoPreach) 卡片載入後找到這個錄音、從 t 秒播 (瀏覽器不讓自動播放時停在那裡，按 ▶ 就從那裡聽)
+ * - 直接改 ps.titleId，接著畫右側時就是講道分頁 (第一次開頁；或 hashchange 後 index.js 依新位置重畫)。
+ *   不用點分頁：hashchange 會先照舊分頁重畫，舊分頁 (註釋) 的非同步內容晚回來會蓋掉講道分頁
+ * - 頁面已開著 (網址列貼上 → hashchange)：分頁列的選取跟著換、照常發 InfoTitleChanged；右側欄收起來就打開
+ * @param {import('./preachLink.es2023.js').DPreachRequest|null} req
+ */
+function open_hash_preach(req) {
+    if (req == null) return
+    setPreachRequest(req)
+    const ps = TPPageState.s
+    if (ps.titleId != 'fhlInfoPreach') {
+        ps.titleIdold = ps.titleId
+        ps.titleId = 'fhlInfoPreach'
+        const tabs = $('#fhlInfoTitle li')
+        if (tabs.length) {
+            tabs.removeClass('selected')
+            $('#fhlInfoPreach').addClass('selected')
+            triggerInfoTitleChanged(ps)
+        }
+    }
+    const ctl = $('#fhlInfoWindowControl')
+    if (ctl.length == 0) ps.isVisibleInfoWindow = 1
+    else if (!ctl.hasClass('selected')) ctl.trigger('click')
 }
 /**
  * 

@@ -9,6 +9,8 @@
 
 /** sc.php 的講道 book 編號 (sc.php?validbook=1)：蔡茂堂、盧俊義、康來昌 */
 export const PREACH_BOOKS = [8, 9, 10]
+/** 錄音網址的前段：{PREACH_MEDIA_ROOT}{講員book}/{標記中的路徑}.mp3 */
+export const PREACH_MEDIA_ROOT = 'https://media.fhl.net/cbolcom/'
 
 const RE_MEDIA = /\[media\$([0-9A-Za-z_/]+)\.m(?:3u|p3)\]/g
 /** 標記後面緊接的「（台語）」「(華語）」 */
@@ -38,7 +40,7 @@ export function parseSermon(jo, bookid) {
         last = m.index + m[0].length
         const lab = text.slice(last).match(RE_LABEL)
         if (lab) last += lab[0].length
-        tracks.push({ label: lab?.[1].trim() ?? '', url: `https://media.fhl.net/cbolcom/${bookid}/${m[1]}.mp3` })
+        tracks.push({ label: lab?.[1].trim() ?? '', url: `${PREACH_MEDIA_ROOT}${bookid}/${m[1]}.mp3` })
     }
     outline.push(text.slice(last))
 
