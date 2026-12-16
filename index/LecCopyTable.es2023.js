@@ -34,6 +34,7 @@ import { APO_VERSIONS, apoVersionName } from './qsubAsync.es2023.js'
 import { el } from './auDom.es2023.js'
 import { TPPageState } from './TPPageState.es2023.js'
 import { cvtAddrsToRef } from './cvtAddrsToRef.es2023.js'
+import { BibleConstantHelper } from './BibleConstantHelper.es2023.js'
 import { copyShare, verParamOf } from './shareButtons.es2023.js'
 import { Theme } from './theme/Theme.es2023.js'
 
@@ -777,10 +778,45 @@ function multiCellText(segs, withCite) {
     const ranges = segs.map(s => s.range)
     const lecs = /** @type {HTMLElement[]} */ ([...scope.el.querySelectorAll('.lec[ver]')])
         .filter(lec => ranges.some(r => r.intersectsNode(lec) && hasVisibleText(contentRange(lec, r))))
+    markVerses(lecs)
     const text = lecs.map(lec => partsOfLec(lec, ranges, base)).filter(a => a != '').join(' ').replace(/\s*\n\s*/g, ' ')
     if (!withCite || lecs.length == 0) return text
     const addr = cvtAddrsToRef(lecs.map(l => ({ book: +l.getAttribute('book'), chap: +l.getAttribute('chap'), verse: +l.getAttribute('sec') })), isGbNow() ? '罗' : '羅')
     return `${text}(${addr}_${citeVerName(lecs[0].getAttribute('ver'))})`
+}
+
+/**
+ * 含出處的複製：跨章 / 跨書時，只在切換處標章 (`2:1`) 或書卷 (`可1:1`)；同書同章全程只寫節碼。
+ * 第一節：有跨書 → 寫書卷，有跨章 (含跨書) → 寫章；之後每遇到換書就寫書 + 章，只換章就寫章
+ * @param {HTMLElement[]} lecs 依閱讀順序 @returns {Map<HTMLElement, string>} lec → 節碼前綴 (沒有則不在 map 內)
+ */
+export function verseMarksOfLecs(lecs) {
+    const marks = new Map()
+    const pos = lecs.map(l => ({ book: +l.getAttribute('book'), chap: +l.getAttribute('chap'), sec: l.getAttribute('sec') }))
+    const manyBooks = new Set(pos.map(a => a.book)).size > 1
+    const manyChaps = new Set(pos.map(a => a.book + ':' + a.chap)).size > 1
+    const name = b => BibleConstantHelper.getBookNameWhereTp(b, isGbNow() ? '罗' : '羅')
+    pos.forEach((a, i) => {
+        const prev = pos[i - 1]
+        const newBook = i == 0 ? manyBooks : a.book != prev.book
+        const newChap = i == 0 ? manyChaps : newBook || a.chap != prev.chap
+        if (newBook) marks.set(lecs[i], `${name(a.book)}${a.chap}:`)
+        else if (newChap) marks.set(lecs[i], `${a.chap}:`)
+    })
+    return marks
+}
+/** 這次複製各節要加的前綴 (章 / 書卷)，每次輸出前由 markVerses 重設 @type {Map<HTMLElement, string>} */
+let MARKS = new Map()
+/** 依譯本分組，各自算前綴 (同 verseMarksOfLecs) @param {HTMLElement[]} lecs */
+function markVerses(lecs) {
+    MARKS = new Map()
+    const byVer = new Map()
+    for (const l of lecs) {
+        if (!l.getAttribute('book') || !l.getAttribute('chap')) continue
+        const k = l.getAttribute('ver')
+        byVer.set(k, [...(byVer.get(k) ?? []), l])
+    }
+    for (const g of byVer.values()) for (const [l, m] of verseMarksOfLecs(g)) MARKS.set(l, m)
 }
 /** @param {Range} r */
 const hasVisibleText = r => runsText(rangeRuns(r)).trim() != ''
@@ -800,7 +836,7 @@ function partsOfLec(lec, ranges, base) {
     const parts = ranges.filter(r => r.intersectsNode(lec)).map(r => contentRange(lec, r)).filter(hasVisibleText)
     if (parts.length == 0) return ''
     const num = lec.querySelector('.verseNumber')
-    const out = [num ? runsText(trimRuns(rangeRuns(rangeOfNode(num), base))) : '']
+    const out = [(MARKS.get(lec) ?? '') + (num ? runsText(trimRuns(rangeRuns(rangeOfNode(num), base))) : '')]
     const gap = hasTextBetween
     let [node, off] = [full.startContainer, full.startOffset]
     for (const p of parts) {
@@ -1172,7 +1208,9 @@ const baseColor = el => el ? getComputedStyle(el).color : undefined
  */
 function lecRuns(lec, range, base) {
     const num = lec.querySelector('.verseNumber')
+    const mark = MARKS.get(lec)
     const numRuns = num ? trimRuns(rangeRuns(rangeOfNode(num), base)) : []
+    if (mark && numRuns.length) numRuns[0] = { ...numRuns[0], t: mark + numRuns[0].t } // 前綴與節碼同色
     const parts = range instanceof Map ? range.get(lec) ?? null : null
     const content = parts ? partRuns(lec, parts, base) : trimRuns(rangeRuns(contentRange(lec, range instanceof Map ? null : range), base))
     return numRuns.length ? [...numRuns, { t: ' ' }, ...content] : content
@@ -1203,6 +1241,7 @@ const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&
 /** @param {CopyTable} table */
 /** 字的顏色讀 getComputedStyle；呼叫端包在 Theme.s.withLightPalette 裡，深色主題貼到 Word 也是淺色版的顏色 */
 function toClipboardData({ scope, versions, columns, labels, range, hit, isOneCell }) {
+    markVerses(hit)
     const base = baseColor(scope.el)
     // 同一格：只有純文字，照反白的起訖
     if (isOneCell) return { plain: runsText(trimRuns(rangeRuns(range))), html: null }
@@ -1213,7 +1252,7 @@ function toClipboardData({ scope, versions, columns, labels, range, hit, isOneCe
 
     if (!scope.isSide) return interleavedData(hit, range, base, scope.el) // 交錯只有一個譯本：一欄多列
 
-    const { names, grid, nRow } = sideGrid(versions, columns, labels)
+    const { names, grid, nRow } = sideGrid(versions, columns, null) // 節碼已帶章 / 書卷，不再加「經文位置」欄
     const plainRows = [names.join('\t')]
     let htmlRows = `<tr>${names.map(headCell).join('')}</tr>`
     for (let r = 0; r < nRow; r++) {
@@ -1267,9 +1306,10 @@ function sideGrid(versions, columns, labels) {
  * @param {CopyTable} table @param {boolean} flat
  */
 function toPlainText({ scope, range, hit, isOneCell }, flat) {
+    markVerses(hit)
     const base = baseColor(scope.el)
     if (isOneCell) return runsText(trimRuns(rangeRuns(range)))
-    const rows = paragraphRuns(hit, range, base).map(a => runsText(a.label ? [{ t: a.label + ' ' }, ...a.runs] : a.runs))
+    const rows = paragraphRuns(hit, range, base).map(a => runsText(a.runs)) // 不加經文位置：節碼已帶章 / 書卷
     return flat ? rows.map(a => a.replace(/\s*\n\s*/g, ' ')).join(' ') : rows.join('\n')
 }
 
@@ -1313,6 +1353,7 @@ function toCitedText({ scope, range, hit }) {
     const vers = [...new Set(hit.map(a => a.getAttribute('ver')))]
     return vers.map(ver => {
         const lecs = hit.filter(a => a.getAttribute('ver') == ver).sort((a, b) => addrOf(a) - addrOf(b))
+        markVerses(lecs)
         const text = lecs.map(citedLec).join(' ').replace(/\s*\n\s*/g, ' ')
         // 出處同交互參照的寫法 (不連續：詩33:5;35:6-7,11;創1:2-3)
         const addr = cvtAddrsToRef(lecs.map(l => ({ book: +l.getAttribute('book'), chap: +l.getAttribute('chap'), verse: +l.getAttribute('sec') })), isGbNow() ? '罗' : '羅')
@@ -1342,8 +1383,7 @@ function paragraphRuns(hit, range, base) {
  * @param {HTMLElement[]} hit @param {Range} range @param {string} base
  */
 function interleavedData(hit, range, base, elScope) {
-    const list = paragraphRuns(hit, range, base)
-        .map(a => ({ ...a, runs: a.label ? [{ t: a.label + ' ' }, ...a.runs] : a.runs }))
+    const list = paragraphRuns(hit, range, base) // 不加經文位置：節碼已帶章 / 書卷
     return {
         plain: list.map(a => runsText(a.runs)).join('\n'),
         html: tableHtml(elScope, list.map(a =>
@@ -1363,13 +1403,14 @@ const mdTable = (head, rows) => [head, head.map(() => '---'), ...rows].map(r => 
  * @param {CopyTable} table
  */
 function toMarkdown({ scope, versions, columns, labels, range, hit, isOneCell }, fmt = mdTable) {
+    markVerses(hit)
     const base = baseColor(scope.el)
     if (isOneCell) return runsText(trimRuns(rangeRuns(range))) // 按鈕不會出現；保險
     const isGb = isGbNow()
     if (!scope.isSide) {
         // 交錯：如所見一列一段；多譯本加「譯本」欄
         const list = paragraphRuns(hit, range, base)
-        const hasLabel = list.some(a => a.label)
+        const hasLabel = false // 經文位置欄不要了：節碼已帶章 / 書卷
         const isMulti = versions.length > 1
         const head = isMulti ? [isGb ? '译本' : '譯本', hasLabel ? (isGb ? '内容' : '內容') : (isGb ? '经文' : '經文')] : [verName(versions[0])]
         if (hasLabel) head.unshift(isGb ? '经文' : '經文')
@@ -1377,7 +1418,7 @@ function toMarkdown({ scope, versions, columns, labels, range, hit, isOneCell },
     }
     /** @param {Cell} c */
     const runsOf = c => c.lecs.flatMap((lec, i) => i ? [{ t: ' ' }, ...lecRuns(lec, range, base)] : lecRuns(lec, range, base))
-    const { names, grid, nRow } = sideGrid(versions, columns, labels)
+    const { names, grid, nRow } = sideGrid(versions, columns, null) // 節碼已帶章 / 書卷，不再加「經文位置」欄
     const merged = isGb ? '（并入上节）' : '（併入上節）'
     const rows = []
     for (let r = 0; r < nRow; r++)
