@@ -81,6 +81,7 @@
         },
         {
           na: 'en', cna: '英文', od: 3, vers: [
+            { na: 'niv2011', yr: 2011, od: 0 }, // NIV 排英文第一 (未釘選時)；版權宣告 + ? 說明見 docs/NIV說明.md
             { na: 'kjv', yr: 1611, od: 1 },
             { na: 'darby', yr: 1890, od: 3 },
             { na: 'bbe', yr: 1965, od: 5 },
@@ -226,7 +227,7 @@
      * 有說明的譯本，晶片裡補一個紫色 ? (在 📌 前面)。點了開說明 (IntroHelp 綁在 #bible-version-dialog，FhlLeftWindow 開對話框時綁)；
      * .book-item 的 click 會略過點在 ? 上的 (不會連帶選取)。.text() 換名稱會洗掉，所以跟 📌 一起補 (docs/z261112a)
      */
-    var HELPS = { fhlnt: 'nt', gnt6: 'nt', ubs5: 'nt', ubs4: 'nt', uwh: 'nt', rcuv: 'cuv', unv: 'cuv', cumv: 'cuv', cuwv: 'cuv', wlunv: 'cuv', cuwve: 'cuv', cnet: 'cuv' } // 譯本 → IntroHelp 的說明種類；新約原文與 UBS6 / UBS5 / UBS4 / WH 共用一份、和合本一家六個 + NET聖經中譯本 (經文以和合本為底) 共用一份
+    var HELPS = { fhlnt: 'nt', gnt6: 'nt', ubs5: 'nt', ubs4: 'nt', uwh: 'nt', rcuv: 'cuv', unv: 'cuv', cumv: 'cuv', cuwv: 'cuv', wlunv: 'cuv', cuwve: 'cuv', cnet: 'cuv', niv2011: 'niv' } // 譯本 → IntroHelp 的說明種類；新約原文與 UBS6 / UBS5 / UBS4 / WH 共用一份、和合本一家六個 + NET聖經中譯本 (經文以和合本為底) 共用一份
     function addHelp(s$) {
       var kind = HELPS[s$.data('data').na]
       if (kind == null || s$.children('.intro-help').length) { return }
