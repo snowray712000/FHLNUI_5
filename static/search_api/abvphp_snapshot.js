@@ -1,7 +1,7 @@
 // 由 tools/gen_uiabv.mjs 產生 (npm run gen:uiabv)，不要手改
 // uiabv.php 的快照：[book, 繁體名, 簡體名, ntonly, otonly, strong]
 var abvphpSnapshot = {
-  generated: '2026-12-12',
+  generated: '2026-12-21',
   rows: [
     ["unv","FHL和合本","FHL和合本",0,0,1],
     ["wcb","環球譯本","环球译本",0,0,0],
@@ -18,6 +18,7 @@ var abvphpSnapshot = {
     ["cccbst","聖經公會四福音書共同譯本","圣经公会四福音书共同译本",1,0,0],
     ["nt1864","新遺詔聖經","新遗诏圣经",1,0,0],
     ["cbol","原文直譯(參考用)","原文直译(参考用)",0,0,0],
+    ["niv2011","NIV","NIV",0,0,0],
     ["esv","ESV","ESV",0,0,0],
     ["kjv","KJV","KJV",0,0,1],
     ["bbe","BBE","BBE",0,0,0],
@@ -26,6 +27,7 @@ var abvphpSnapshot = {
     ["darby","Darby","Darby",0,0,0],
     ["erv","ERV","ERV",0,0,0],
     ["bhs","舊約馬索拉原文","旧约马索拉原文",0,1,0],
+    ["uwh","WH","WH",1,0,0],
     ["gnt6","UBS6","UBS6",1,0,0],
     ["ubs5","UBS5","UBS5",1,0,0],
     ["ubs4","UBS4","UBS4",1,0,0],

@@ -688,7 +688,7 @@ async function renderLectureHtml(that) {
     * @param {string} ver - fhlwh lxx bhs
     */
     function isGreekVersion(ver) {
-        return ['fhlwh', 'fhlnt', 'lxx'].indexOf(ver) != -1
+        return ['fhlwh', 'fhlnt', 'lxx', 'gnt6', 'ubs5', 'ubs4', 'uwh'].indexOf(ver) != -1
     }
 
 }

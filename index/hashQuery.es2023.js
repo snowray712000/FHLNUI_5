@@ -177,7 +177,7 @@ export function resolveVersions(names, book, dict) {
 /**
  * abvphp 的兩個字典 ({名稱: {book, ntonly, otonly}}) → VerEntry[]
  * @param {Record<string, {book:string; ntonly?:any; otonly?:any}>[]} dicts
- * @param {string[]} [hidden] 不給選的代碼 (後端沒資料表的 ubs4 / ubs5)
+ * @param {string[]} [hidden] 不給選的代碼 (已從譯本選擇移除的 fhlwh 新約原文1993)
  * @returns {VerEntry[]}
  */
 export function verEntriesOf(dicts, hidden = []) {

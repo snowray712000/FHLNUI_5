@@ -38,7 +38,7 @@ export function copyShare(getSpec, asMd) {
  */
 export function verParamOf(codes) {
     const abv = window.abvphp
-    const entries = verEntriesOf(abv ? [abv.g_bibleversions, abv.g_bibleversionsGb] : [], ['ubs4', 'ubs5'])
+    const entries = verEntriesOf(abv ? [abv.g_bibleversions, abv.g_bibleversionsGb] : [], ['fhlwh'])
     const nameOf = c => c == 'unv' ? '和合本' : (abv?.get_cname_from_book?.(c, false) || c)
     const codeOf = n => resolveVersions([n], 0, entries)[0]
     return versionsForUrl(codes, nameOf, codeOf)

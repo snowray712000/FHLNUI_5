@@ -163,7 +163,7 @@ function apply_hash_versions(names, book) {
     if (names.length == 0) return
     const abv = window.abvphp
     const dicts = abv ? [abv.g_bibleversions, abv.g_bibleversionsGb] : []
-    const vers = resolveVersions(names, book, verEntriesOf(dicts, ['ubs4', 'ubs5'])) // ubs4/5 後端沒資料表 (docs/z261212a)
+    const vers = resolveVersions(names, book, verEntriesOf(dicts, ['fhlwh'])) // 新約原文1993 不給選了 (譯本選擇已移除，docs/z261221a)
     if (vers.length == 0) {
         console.warn('網址指定的譯本都不認得', names)
         return

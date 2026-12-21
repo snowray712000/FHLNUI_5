@@ -148,6 +148,10 @@ export class TPPageState {
       return null
     } else {
       const ps = JSON.parse(res);
+      // 新約原文1993 (fhlwh) 已從譯本選擇移除：存著的改成新約原文 (fhlnt)，不重複 (docs/z261221a)
+      if (Array.isArray(ps.version) && ps.version.includes('fhlwh')) {
+        ps.version = [...new Set(ps.version.map(v => v === 'fhlwh' ? 'fhlnt' : v))];
+      }
       TPPageState.s.updateFromDict(ps);
       return TPPageState.s;
     }
