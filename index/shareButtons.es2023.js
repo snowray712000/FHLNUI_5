@@ -47,17 +47,31 @@ export function verParamOf(codes) {
 /**
  * 標題列加「分享」「MD」兩顆 (已有就不再加)
  * @param {JQuery<HTMLElement>} dlg jQuery UI dialog 的內容 (dlg.parent() 是 .ui-dialog)
- * @param {() => ShareSpec | null} getSpec
+ * @param {(withVer: boolean, withPos: boolean) => ShareSpec | null} getSpec 參數 = 「譯本」「位置」勾選狀態 (沒有勾選框的都是 true)
+ * @param {boolean} [toggles] 加「位置」「譯本」勾選框 (決定分享時要不要帶目前閱讀位置 / 譯本，記在 localStorage `fhlShareWithPos` / `fhlShareWithVer`，預設勾)
  */
-export function addShareButtons(dlg, getSpec) {
+export function addShareButtons(dlg, getSpec, toggles = false) {
     const bar$ = dlg.parent().find('.ui-dialog-titlebar').first()
     if (bar$.children('.dlg-share').length) return
+    const checks = []
+    /** @type {(key: string, text: string, title: string) => () => boolean} */
+    const mkCheck = (key, text, title) => {
+        const lab = $(`<label class="dlg-share-ver"><input type="checkbox"> ${text}</label>`).attr('title', title)
+            .on('mousedown pointerdown click', e => e.stopPropagation())
+        const input = lab.find('input')[0]
+        input.checked = localStorage.getItem(key) != '0'
+        input.addEventListener('change', () => localStorage.setItem(key, input.checked ? '1' : '0'))
+        checks.push(lab[0])
+        return () => input.checked
+    }
+    const withPos = toggles ? mkCheck('fhlShareWithPos', '位置', '分享時是否帶上目前閱讀的經文位置 (不勾：網址只有搜尋，對方的經文位置不動)') : () => true
+    const withVer = toggles ? mkCheck('fhlShareWithVer', '譯本', '分享時是否帶上目前的譯本 (ver=)') : () => true
     const mk = (asMd, text, title) => $('<button type="button" class="dlg-share">').toggleClass('dlg-share-md', asMd).text(text).attr('title', title)
         .on('mousedown pointerdown', e => e.stopPropagation()) // 不要開始拖曳標題列
         .on('click', function (e) {
             e.stopPropagation()
             const b = this
-            copyShare(getSpec, asMd).then(ok => {
+            copyShare(() => getSpec(withVer(), withPos()), asMd).then(ok => {
                 b.textContent = ok ? '✓' : '✗'
                 setTimeout(() => { b.textContent = text }, 1200)
             })
@@ -67,5 +81,6 @@ export function addShareButtons(dlg, getSpec) {
         mk(false, '分享', '複製分享連結 (網址)：別人打開就看到一樣的'),
         mk(true, 'MD', '複製分享連結 (Markdown 格式 [標籤](網址))'),
     ]
+    btns.unshift(...checks)
     if (close$.length) close$.before(btns); else bar$.append(btns)
 }

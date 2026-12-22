@@ -166,7 +166,7 @@ export class SearchDialog {
      * 分享連結 (標題列「分享｜MD」)：目前讀的位置 + 關鍵字 + 選的分類 / 書卷 + 譯本
      * @returns {import('./shareButtons.es2023.js').ShareSpec | null}
      */
-    shareSpec() {
+    shareSpec(withVer = true, withPos = true) {
         const session = this.session
         if (session == null) return null
         const f = this.filter
@@ -175,8 +175,8 @@ export class SearchDialog {
             : f.group_name // 全部 / 範圍內全部 也寫 (整卷聖經)：收到的人搜尋範圍設定不同，明確寫出才一樣 (範圍內全部會變成真的全部)
         return {
             label: `${gbText('搜尋')} ${session.keyword}${within ? ' @' + within : ''}`,
-            ref: hashTailOfPs(),
-            params: [['q', session.keyword], ['in', within], ['ver', verParamOf(TPPageState.s.version)]],
+            ref: withPos ? hashTailOfPs() : '',
+            params: [['q', session.keyword], ['in', within], ['ver', withVer ? verParamOf(TPPageState.s.version) : null]],
         }
     }
 
@@ -267,7 +267,7 @@ export class SearchDialog {
         const that = this
         bindIntroHelp(dlg, 'search')
         bindScopeButton(dlg, () => this.applyScopeChange())
-        addShareButtons(dlg, () => this.shareSpec())
+        addShareButtons(dlg, (withVer, withPos) => this.shareSpec(withVer, withPos), true)
         dlg.on('submit', '.sd-bar', e => {
             e.preventDefault()
             that.searchAsync(dlg.find('.sd-input').val())
