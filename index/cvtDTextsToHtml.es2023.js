@@ -49,6 +49,9 @@ export function cvtDTextsToHtml(dtexts) {
                     })
                     tmp.attr('addr-data', JSON.stringify(a1.refAddresses))
                     re += tmp[0].outerHTML
+                } else if (a1.isSnRef == 1) {
+                    // 原文字典內文裡的 SN 引用 (snRefsInDict.es2023.js)：點了開那個 SN 的字典
+                    re += $('<span>', { text: a1.w, class: 'sn-ref' }).attr('sn', a1.sn).attr('tp', a1.tp)[0].outerHTML
                 } else if (a1.sn != null){
                     let tmp = $('<span>', {
                         text: a1.w,

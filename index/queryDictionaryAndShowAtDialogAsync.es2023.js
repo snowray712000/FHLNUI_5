@@ -93,6 +93,12 @@ export function queryDictionaryAndShowAtDialogAsync(jo) {
                 // 高亮與 active address 同節/同章的經文引用，並捲到第一個
                 scrollRefIntoView(dlg[0], highlightActiveRefs(dlg, activeAddr))
 
+                // 內文的 SN 引用 (源自 G71)：開那個 SN 的字典，位置沿用 activeAddr
+                dlg.on('click', '.sn-ref', a1 => {
+                    const t = a1.currentTarget
+                    queryDictionaryAndShowAtDialogAsync({ sn: t.getAttribute('sn'), isOld: t.getAttribute('tp') == 'H' ? 1 : 0, activeAddr })
+                })
+
                 dlg.on('click', '.ref', a1 => {
                     
                     // queryDictionaryAndShowAtDialogAsync({ sn: $(a1.target).attr('addr-data'), isOld: false })

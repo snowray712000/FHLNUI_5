@@ -3,6 +3,7 @@ import { ISnDictionary } from "./ISnDictionary.es2023.js"
 import { isRDLocation } from "./isRDLocation.es2023.js"
 import { cbolflow } from "./cbolflow.es2023.js"
 import { fetchJsonAsync } from "./fetchAsync.es2023.js"
+import { linkSnRefs, snTpHintsOf } from "./snRefsInDict.es2023.js"
 
 export class SnDictOfCbol extends ISnDictionary {
     constructor() {
@@ -53,8 +54,11 @@ export class SnDictOfCbol extends ISnDictionary {
         let strCht = dataOfFhl.record[0].dic_text
         let strEn = dataOfFhl.record[0].edic_text
 
-        let ch = cbolflow(strCht)
-        let en = cbolflow(strEn)
+        // 內文的 SN 引用 (源自 SNG00071 / from 71) 變成可點的 SN (docs/z261225a)
+        const isOld = dataOfFhl.isOld == 1 || dataOfFhl.isOld === true
+        // 中英文內容一致：英文的 from 71 沒有 G / H，用中文那段 SNG00071 的前綴 (沒有才看這條目的新舊約)
+        let ch = linkSnRefs(cbolflow(strCht), isOld)
+        let en = linkSnRefs(cbolflow(strEn), isOld, snTpHintsOf(ch))
         return Enumerable.from(ch).concat([{ isBr: 1 },{ isHr: 1 }]).concat(en).toArray()
         return [{ w: dataOfFhl.record[0].dic_text }]
         throw new Error("not implement yet. cvtToDTexts")

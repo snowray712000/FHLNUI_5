@@ -58,6 +58,11 @@ span.bibtext
     color: var(--ref-fg);
     cursor: pointer;
 }
+.sn-ref { /* 原文字典內文裡的 SN 引用 (G71)，snRefsInDict.es2023.js */
+    color: var(--ref-fg);
+    cursor: pointer;
+    text-decoration: underline;
+}
 /* 原文字典中，與「正在讀的經文」(active address) 相同的引用。見 highlightActiveRefs.es2023.js
    顏色一律走 css 變數，將來換 theme 只要覆寫這些。 */
 :root {
