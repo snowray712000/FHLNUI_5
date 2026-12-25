@@ -19,10 +19,11 @@
  *   - 只寫數字 (`?sn=25`) 看讀的書卷：舊約 = H，其它 = G；`G25,H3303` 多個各開一個 (最多 SN_MAX 個)
  * - `?q=G1042+or+G1043&in=保羅書信`：搜尋結果選哪個分類 (或單卷 `in=羅`)，分享連結用；也可寫在關鍵字後面 `?q=G1042 or G1043@保羅書信`
  * - `?preach=10/59/N59_1_12_1_13&t=330`：切到講道分頁、從第 330 秒播這個錄音 (preachLink.es2023.js)，也只用一次
+ * - `?obj=1275` / `?obj=1275&pic=973_1`：開照片預覽對話框 (給 pic 就直接看那張大圖；objectPage.es2023.js)，也只用一次
  */
 
 /** 只用一次的參數：用完從網址列拿掉 */
-export const ONE_SHOT_KEYS = ['ver', 'search', 'q', 'sn', 'in', 'preach', 't']
+export const ONE_SHOT_KEYS = ['ver', 'search', 'q', 'sn', 'in', 'preach', 't', 'obj', 'pic']
 
 /** decodeURIComponent，不合法就原樣 (已 decode 過的字串再 decode 也安全) */
 function safeDecode(s) {

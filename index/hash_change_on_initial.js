@@ -16,6 +16,8 @@ import { SearchTool } from './SearchTool.es2023.js'
 import { testThenDoAsync } from './testThenDo.es2023.js'
 import { preachRequestOf, preachAddrOfKey, setPreachRequest } from './preachLink.es2023.js'
 import { triggerInfoTitleChanged } from './triggerGoEventWhenPageStateAddressChange.es2023.js'
+import { objectRequestOf } from './objectPage.es2023.js'
+import { showObjectDialog } from './ObjectDialog.es2023.js'
 
 export async function hash_change_on_initial() {
     // - 使徒教父、次經的書卷表：選書選單、歷史記錄、hash 都要用，不管網址是什麼都先載入 (失敗只是少了那一類)
@@ -74,7 +76,7 @@ export async function hash_change_on_initial() {
     const applyVers = book => apply_hash_versions(query.vers, book)
     // - 譯本、搜尋只用一次：網址列拿掉 _譯本 / ver= / search=，免得之後換了譯本、重新整理又被網址蓋回去 (replaceState 不觸發 hashchange)
     const keyword = searchOf(query.params)
-    if (query.vers.length > 0 || keyword || query.params.sn != null || query.params.preach != null || query.params.t != null) {
+    if (query.vers.length > 0 || keyword || query.params.sn != null || query.params.preach != null || query.params.t != null || query.params.obj != null || query.params.pic != null) {
         history.replaceState(null, '', `#/bible/${query.ref}${restQueryOf(query.params)}`)
     }
     // - 經文位置定了 (下面各分支) 之後、頁面好了才搜：搜尋範圍預設看正在讀的書卷；sn 只寫數字時也看書卷
@@ -174,20 +176,23 @@ function apply_hash_versions(names, book) {
     ps.saveToLocalStorage()
 }
 /**
- * 網址帶的搜尋 (?search=愛) 與字典 (?sn=G25)：等工具列的搜尋框出來再做 (第一次開頁時 hash_change_on_initial 跑在頁面骨架之前)
+ * 網址帶的搜尋 (?search=愛)、字典 (?sn=G25)、照片 (?obj=1275&pic=973_1)：等工具列的搜尋框出來再做 (第一次開頁時 hash_change_on_initial 跑在頁面骨架之前)
  * - 搜尋經由 SearchTool：關鍵字也填進右上的搜尋框，跟使用者自己按 Enter 一樣
  * - 字典同點經文的 SN (queryDictionaryAndShowAtDialogAsync)，開在搜尋之後 (疊在上面)；只寫數字的 SN 看那時讀的書卷
+ * - 照片同點經文的相機按鈕 (showObjectDialog)
  * @param {string} keyword
  * @param {Record<string,string>} params
  */
 function run_hash_search(keyword, params) {
-    if (!keyword && !params?.sn) return
+    const obj = objectRequestOf(params)
+    if (!keyword && !params?.sn && obj == null) return
     testThenDoAsync({ cbTest: () => SearchTool.s.dom?.length > 0 && $.fn.dialog != null, ms: 100, cntMax: 100, msg: 'hash search' })
         .then(err => {
-            if (err instanceof Error) return console.warn('網址的搜尋 / 字典沒執行 (頁面沒準備好)', keyword, params?.sn)
+            if (err instanceof Error) return console.warn('網址的搜尋 / 字典 / 照片沒執行 (頁面沒準備好)', keyword, params?.sn, params?.obj)
             setTimeout(() => { // 讓這次 hashchange 的經文先畫
                 if (keyword) SearchTool.s.search(keyword, { within: withinOf(params) })
                 for (const jo of snsOf(params, TPPageState.s.bookIndex)) queryDictionaryAndShowAtDialogAsync(jo)
+                if (obj != null) showObjectDialog(obj)
             }, 0)
         })
 }

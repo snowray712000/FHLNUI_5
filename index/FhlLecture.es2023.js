@@ -45,6 +45,8 @@ import { normalizeActiveAddr, highlightActiveRefs } from './highlightActiveRefs.
 import { SAME_TITLE_HTML, bindSameHelp } from './IntroHelp.es2023.js'
 import { qpUbsQuery } from './UbsVersion.es2023.js'
 import { bindViewHistoryLongPress } from './ViewHistoryPopup.es2023.js'
+import { objectPageUrl } from './objectPage.es2023.js'
+import { showObjectDialog } from './ObjectDialog.es2023.js'
 
 /*
 並排 (mode 1/3)：CSS Grid，列高由 grid 對齊 (docs/z260930d)
@@ -185,6 +187,18 @@ export class FhlLecture {
                 } catch (ex) { }
             }
         }, 'img.pos');
+
+        // 相機按鈕：頁面內預覽這個物件的照片 (docs/z261225b)；按著修飾鍵點照舊開上游網頁
+        $lecMain.on('click', 'a.pho-link', function (e) {
+            if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+            e.preventDefault()
+            // 相機常插在原文字詞 (.sn-text) 裡：不往上傳，免得同時跳出 SN 字典；
+            // 「點到這一節」(.lec 的工作) 改在這裡做，分享時的「位置」才是按下去的那一節
+            e.stopPropagation()
+            const lec = this.closest('.lec')
+            if (lec) when_click_on_lec({ currentTarget: lec }, $lecMain)
+            showObjectDialog({ id: Number(this.dataset.obj) })
+        })
     }
     /**
      *
@@ -546,7 +560,8 @@ async function renderLectureHtml(that) {
                     if (b2.test(str)) {
                         ischanged = true;
                         // const isExistPhoto = ps.ispho && isphoto // 目前一定是 true
-                        const strpho = `<a target='_blank' href='http://bible.fhl.net/object/sd.php?gb=${ps.gb}&LIMIT=${b1}'><img class='pho'></img></a>`
+                        // 點了在頁面內預覽 (ObjectDialog)；href 留著給中鍵、Ctrl / ⌘ 點開新分頁
+                        const strpho = `<a class='pho-link' data-obj='${b1}' target='_blank' href='${objectPageUrl(b1, ps.gb)}'><img class='pho'></img></a>`
 
                         const isExistPos = ps.ispos && issite
                         if (isExistPos) {

@@ -2658,6 +2658,41 @@ body.lec-col-resizing, body.lec-col-resizing * {
     cursor: pointer;
   }
 
+/* 照片預覽對話框 (ObjectDialog.es2023.js, docs/z261225b)：內容區是 flex 直欄，清單 / 大圖自己捲 */
+.ui-dialog-content:has(> .obj-dlg) { display: flex; flex-direction: column; overflow: hidden; }
+/* 窄螢幕：標題列放不下「位置 譯本 分享 MD」時按鈕換到下一列，名稱不要被擠成「照片…」 */
+.ui-dialog:has(.obj-dlg) .ui-dialog-titlebar { flex-wrap: wrap; row-gap: 0.6em; padding-right: 2.6em; } /* 右邊整條留給 absolute 的關閉鈕，換列後才不會蓋到 */
+.ui-dialog:has(.obj-dlg) .dlg-share-md { margin-right: 0; }
+.ui-dialog:has(.obj-dlg) .ui-dialog-titlebar > .ui-dialog-title { min-width: min(9em, 60%); }
+.obj-dlg { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 0.4em; font-size: var(--fontsize); line-height: 1.4; outline: none; }
+.obj-list { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.obj-msg, .obj-names, .obj-src { margin: 0 0 0.4em; }
+.obj-names { font-weight: bold; }
+.obj-fields { display: grid; grid-template-columns: max-content 1fr; gap: 0.15em 0.8em; margin: 0 0 0.4em; }
+.obj-fields dt { color: var(--fg-muted); font-weight: normal; }
+.obj-fields dd { margin: 0; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.obj-dlg a { color: var(--link-fg); }
+.obj-rec { border-top: 1px solid var(--line); padding: 0.5em 0; }
+.obj-cap { overflow-wrap: anywhere; }
+.obj-desc { white-space: pre-line; }
+.obj-meta { color: var(--fg-muted); font-size: 0.85em; }
+.obj-thumbs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0.3em; }
+.obj-thumb { position: relative; width: 122px; height: 92px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: var(--surface2-bg); cursor: zoom-in; overflow: hidden; }
+.obj-thumb img { width: 100%; height: 100%; object-fit: contain; }
+.obj-thumb:hover, .obj-thumb:focus-visible { border-color: var(--accent); }
+.obj-badge { position: absolute; left: 2px; bottom: 2px; padding: 0 4px; border-radius: 3px; background: var(--tip-bg); color: var(--tip-fg); font-size: calc(10pt * var(--ui-k, 1)); }
+.obj-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em; font-size: calc(12pt * var(--ui-k, 1)); }
+.obj-btn { min-width: var(--touch-min, 0); min-height: var(--touch-min, 0); padding: 0.1em 0.7em; color: var(--fg); background: var(--btn-bg); border: 1px solid var(--line-strong); border-radius: 4px; cursor: pointer; }
+.obj-btn:disabled { color: var(--fg-disabled); cursor: default; }
+.obj-note { color: var(--fg-muted); }
+.obj-links { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0.8em; }
+.obj-stage { flex: 1 1 0; min-height: 120px; display: flex; align-items: center; justify-content: center; background: var(--surface2-bg); }
+.obj-stage img { width: 100%; height: 100%; object-fit: contain; }
+.obj-stage img.obj-loading { filter: blur(2px); }
+.obj-pano { overflow-x: auto; overflow-y: hidden; justify-content: flex-start; cursor: grab; }
+.obj-pano img { width: auto; height: 100%; max-width: none; margin: 0 auto; }
+.obj-stage + .obj-cap { flex: 0 1 auto; max-height: 30%; overflow: auto; }
+
   img.pho {
     background-image: url('./static/images/camera.png');
     min-width: 29px;
