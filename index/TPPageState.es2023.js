@@ -2,6 +2,7 @@
 import { BibleConstant } from "./BibleConstant.es2023.js";
 import { BibleConstantHelper } from "./BibleConstantHelper.es2023.js";
 import { updateInstanceFromDict } from "./updateInstanceFromDict_es2023.js";
+import { migrateRetiredVersions } from "./retiredVersions.es2023.js";
 /**
 * @typedef {"fhlInfoParsing"|"fhlInfoComment"|"fhlInfoPreach"|"fhlInfoTsk"|"fhlInfoOb"|"fhlInfoAudio"|"fhlInfoMap"|"fhlSnBranch"|"fhlAi"|"fhlAiBot"} TPFhlTitleId
 */
@@ -148,10 +149,7 @@ export class TPPageState {
       return null
     } else {
       const ps = JSON.parse(res);
-      // 新約原文1993 (fhlwh) 已從譯本選擇移除：存著的改成新約原文 (fhlnt)，不重複 (docs/z261221a)
-      if (Array.isArray(ps.version) && ps.version.includes('fhlwh')) {
-        ps.version = [...new Set(ps.version.map(v => v === 'fhlwh' ? 'fhlnt' : v))];
-      }
+      migrateRetiredVersions(ps); // 新約原文1993 (fhlwh) → 新約原文：目前選的、常用、組合 (docs/z261221a)
       TPPageState.s.updateFromDict(ps);
       return TPPageState.s;
     }

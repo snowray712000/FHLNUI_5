@@ -193,7 +193,10 @@
     function loadPins() {
       try {
         var o = JSON.parse(localStorage.getItem(PIN_KEY))
-        return { vers: Array.isArray(o.vers) ? o.vers : [], sets: Array.isArray(o.sets) ? o.sets : [] }
+        // 新約原文1993 (fhlwh) 已移除，釘住的換成新約原文；目前選的 / 常用 / 組合在 retiredVersions.es2023.js 換 (docs/z261221a)
+        var ren = key => [...new Set(key.split(',').map(na => na == 'fhlwh' ? 'fhlnt' : na))].join(',')
+        var list = a => Array.isArray(a) ? [...new Set(a.map(ren))] : []
+        return { vers: list(o.vers), sets: list(o.sets) }
       } catch (e) { return { vers: [], sets: [] } }
     }
     function savePins() {
